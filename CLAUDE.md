@@ -4,6 +4,16 @@
 > Sie beschreibt den Stand, die Hardware, die bekannten Stolperfallen und die offenen Aufgaben,
 > damit Claude Code (oder jeder andere) ohne Vorgeschichte sofort weiterarbeiten kann.
 
+> **Abgleich bei der Übernahme ins Repo (21.12.2026)** — wo der Text unten abweicht, gilt dies:
+> - Der JC4827W543-Code liegt im Hauptverzeichnis. Er hieß in der Übergabe `Taglichtwecker_TOUCHLIB`;
+>   die Zuordnung der Ordnernamen in der Tabelle in Abschnitt 1 ist also vertauscht.
+> - Der alte TFT_eSPI-Stand liegt unvollständig unter `referenz/tft_espi_alt/` (nur Vorlage).
+> - Touch läuft im Code über `TouchLib` (`TOUCH_MODULES_GT911`), nicht über `bb_captouch`.
+>   Pins: SDA 8, SCL 4, INT 3, RST 38. Punkt 4 in Abschnitt 4 betrifft einen anderen Codestand.
+> - LVGL kommt im Code nicht vor, `drawWiFiStatusScreen()` ist in `WiFi.ino` vorhanden
+>   (Punkte 1 und 2 in Abschnitt 4 sind damit im Quelltext erledigt).
+> - Weitere Screens liegen gesammelt in `Screens.ino`, LED-Verläufe in `Animations.ino`.
+
 ---
 
 ## 1. Was das ist

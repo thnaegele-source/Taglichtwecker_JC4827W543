@@ -322,7 +322,7 @@ void setCurrentTime(int year, int month, int day, int hour, int minute, int seco
 }
 
 void loop() {
-  DateTime now = rtc.now();
+  DateTime now = getCurrentTime();  // RTC ist optional
   
   // Hauptfunktionen
   handleSideButtons();

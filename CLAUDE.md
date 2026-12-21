@@ -12,6 +12,11 @@
 >   Pins: SDA 8, SCL 4, INT 3, RST 38. Punkt 4 in Abschnitt 4 betrifft einen anderen Codestand.
 > - LVGL kommt im Code nicht vor, `drawWiFiStatusScreen()` ist in `WiFi.ino` vorhanden
 >   (Punkte 1 und 2 in Abschnitt 4 sind damit im Quelltext erledigt).
+> - **Kompiliert** (nur Build geprüft, nicht am Gerät) mit: ESP32-Core 2.0.17, GFX Library for Arduino 1.4.7,
+>   TouchLib 0.0.2 (github.com/mmMicky/TouchLib, Commit ccaedcd), Adafruit NeoPixel 1.16.0, RTClib 2.1.4,
+>   Adafruit BusIO 1.17.4. FQBN: `esp32:esp32:esp32s3:FlashSize=4M,PSRAM=opi,PartitionScheme=default`.
+> - Wecker-, Sunset- und Display-Einstellungen werden **nicht** in `Preferences` gespeichert, sondern bei jedem
+>   Start auf Standardwerte gesetzt. Gespeichert werden nur WLAN-Daten und Nachtlicht-Helligkeit.
 > - Weitere Screens liegen gesammelt in `Screens.ino`, LED-Verläufe in `Animations.ino`.
 
 ---

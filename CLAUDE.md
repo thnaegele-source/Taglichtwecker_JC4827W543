@@ -15,8 +15,8 @@
 > - **Kompiliert** (nur Build geprüft, nicht am Gerät) mit: ESP32-Core 2.0.17, GFX Library for Arduino 1.4.7,
 >   TouchLib 0.0.2 (github.com/mmMicky/TouchLib, Commit ccaedcd), Adafruit NeoPixel 1.16.0, RTClib 2.1.4,
 >   Adafruit BusIO 1.17.4. FQBN: `esp32:esp32:esp32s3:FlashSize=4M,PSRAM=opi,PartitionScheme=default`.
-> - Wecker-, Sunset- und Display-Einstellungen werden **nicht** in `Preferences` gespeichert, sondern bei jedem
->   Start auf Standardwerte gesetzt. Gespeichert werden nur WLAN-Daten und Nachtlicht-Helligkeit.
+> - Wecker-, Sunset- und Display-Einstellungen speichert `Settings.ino` in `Preferences` (Namespace `settings`),
+>   2 s nach der letzten Berührung. Neue Einstellungen dort in `settingsTable` ergänzen.
 > - Weitere Screens liegen gesammelt in `Screens.ino`, LED-Verläufe in `Animations.ino`.
 
 ---

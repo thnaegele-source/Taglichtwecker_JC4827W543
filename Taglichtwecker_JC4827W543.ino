@@ -179,6 +179,8 @@ void setup() {
   sunsetSettings.active = false;
   for (int i = 0; i < 7; i++) sunsetSettings.days[i] = false;
   
+  // Gespeicherte Werte überschreiben die Standardwerte von oben
+  loadSettings();
   loadNightlightSettings();
   
   // ======================================
@@ -328,6 +330,7 @@ void loop() {
   handleSideButtons();
   handleBacklight();
   handleTouchInput(now);
+  autoSaveSettings();
   checkAlarmTrigger();
   checkSunsetTrigger();
   

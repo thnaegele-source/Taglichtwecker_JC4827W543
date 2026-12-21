@@ -246,6 +246,8 @@ void handleBacklight();
 void checkAlarmTrigger();
 void checkSunsetTrigger();
 
+void loadSettings();
+void autoSaveSettings();
 void loadNightlightSettings();
 void saveNightlightSettings();
 void updateDimming();

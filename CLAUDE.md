@@ -17,6 +17,9 @@
 >   Adafruit BusIO 1.17.4. FQBN: `esp32:esp32:esp32s3:FlashSize=4M,PSRAM=opi,PartitionScheme=default`.
 > - Wecker-, Sunset- und Display-Einstellungen speichert `Settings.ino` in `Preferences` (Namespace `settings`),
 >   2 s nach der letzten Berührung. Neue Einstellungen dort in `settingsTable` ergänzen.
+> - WLAN und Uhrzeit gleicht `WiFiSync.ino` nicht blockierend im Hintergrund ab (Wiederholung jede Minute, NTP alle 3 h).
+>   `syncTimeFromNTP()` liegt jetzt dort. Sommer-/Winterzeit wird in `germanTimeFromUtc()` ohne `setenv/tzset`
+>   berechnet: Die manuelle Umstellung (Abschnitt 2) entfällt, Aufgabe 7 ist erledigt.
 > - Weitere Screens liegen gesammelt in `Screens.ino`, LED-Verläufe in `Animations.ino`.
 
 ---

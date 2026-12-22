@@ -242,13 +242,7 @@ void setup() {
       wifiConnected = false;
       Serial.println("\n✗ WiFi-Verbindung fehlgeschlagen");
       Serial.println("→ Board startet trotzdem!");
-      Serial.println("→ WiFi manuell verbinden: MENU 2 -> WiFi");
-      
-      // Disconnect damit WiFi nicht im Hintergrund weiterversucht
-      WiFi.disconnect();
-      WiFi.mode(WIFI_OFF);
-      
-      delay(1000);  // Kurz warten damit User Fehlermeldung im Serial Monitor sieht
+      Serial.println("→ Weitere Versuche laufen im Hintergrund (updateWiFiBackground)");
     }
   } else {
     Serial.println("Kein gespeichertes WLAN");
@@ -264,42 +258,24 @@ void setup() {
 // ======================================
 // HILFS-FUNKTION: Zeit abrufen
 // ======================================
+static unsigned long dummyLastMillis = 0;  // Bis hierhin ist die Dummy-Zeit weitergezählt
+
 DateTime getCurrentTime() {
   if (rtcAvailable) {
     return rtc.now();
   } else {
-    // DUMMY-ZEIT: Nutzt manuelle Variablen die verändert werden können
-    // Sekunden laufen automatisch hoch
-    static unsigned long lastMillis = 0;
-    
-    if (lastMillis == 0) {
-      lastMillis = millis();
-    }
-    
-    if (millis() - lastMillis >= 1000) {
-      dummySecond++;
-      if (dummySecond >= 60) {
-        dummySecond = 0;
-        dummyMinute++;
-        if (dummyMinute >= 60) {
-          dummyMinute = 0;
-          dummyHour++;
-          if (dummyHour >= 24) {
-            dummyHour = 0;
-            dummyDay++;
-            // Vereinfacht: Monat hat immer 31 Tage
-            if (dummyDay > 31) {
-              dummyDay = 1;
-              dummyMonth++;
-              if (dummyMonth > 12) {
-                dummyMonth = 1;
-                dummyYear++;
-              }
-            }
-          }
-        }
-      }
-      lastMillis = millis();
+    // DUMMY-ZEIT: läuft über millis() weiter. Alle vergangenen Sekunden werden
+    // nachgeholt, damit langsames Zeichnen die Uhr nicht bremst.
+    unsigned long seconds = (millis() - dummyLastMillis) / 1000;
+    if (seconds > 0) {
+      dummyLastMillis += seconds * 1000;
+      DateTime t = DateTime(dummyYear, dummyMonth, dummyDay, dummyHour, dummyMinute, dummySecond) + TimeSpan(seconds);
+      dummyYear = t.year();
+      dummyMonth = t.month();
+      dummyDay = t.day();
+      dummyHour = t.hour();
+      dummyMinute = t.minute();
+      dummySecond = t.second();
     }
     
     return DateTime(dummyYear, dummyMonth, dummyDay, dummyHour, dummyMinute, dummySecond);
@@ -320,6 +296,7 @@ void setCurrentTime(int year, int month, int day, int hour, int minute, int seco
     dummyHour = hour;
     dummyMinute = minute;
     dummySecond = second;
+    dummyLastMillis = millis();
   }
 }
 
@@ -331,6 +308,7 @@ void loop() {
   handleBacklight();
   handleTouchInput(now);
   autoSaveSettings();
+  updateWiFiBackground();
   checkAlarmTrigger();
   checkSunsetTrigger();
   

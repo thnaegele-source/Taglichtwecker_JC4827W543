@@ -13,6 +13,12 @@ void scanWiFiNetworks() {
   gfx->setCursor(120, 120);
   gfx->print("Scanning...");
   
+  // Laufenden Verbindungsversuch abbrechen, sonst schlägt der Scan fehl
+  if (WiFi.status() != WL_CONNECTED) {
+    WiFi.disconnect();
+    delay(100);
+  }
+  
   // WiFi-Scan durchführen
   wifiScanResults = WiFi.scanNetworks();
   Serial.printf("Gefunden: %d Netzwerke\n", wifiScanResults);
@@ -955,74 +961,14 @@ void connectToWiFi() {
     // Zeit synchronisieren
     delay(1000);
     drawWiFiStatusScreen("Sync Zeit...");
-    syncTimeFromNTP();
+    bool timeOk = syncTimeFromNTP();
     
-    drawWiFiStatusScreen("Zeit sync OK!");
+    drawWiFiStatusScreen(timeOk ? "Zeit sync OK!" : "Zeit folgt spaeter");
     delay(2000);
     
   } else {
     wifiConnected = false;
     Serial.println("\n✗ FEHLER!");
     drawWiFiStatusScreen("Fehler! Falsches PW?");
-  }
-}
-
-// ======================================
-// ZEIT VON NTP HOLEN
-// ======================================
-void syncTimeFromNTP() {
-  Serial.println("=== NTP Zeit-Sync ===");
-  
-  // EINFACHE Zeitzone für Deutschland (München)
-  // Winterzeit: UTC+1 (3600 Sekunden)
-  // Sommerzeit: UTC+2 (7200 Sekunden) - manuell wählen je nach Jahreszeit
-  
-  // AKTUELL WINTERZEIT (Oktober - März): UTC+1
-  long gmtOffset_sec = 3600;      // 1 Stunde
-  int daylightOffset_sec = 0;      // Keine Sommerzeit im Winter
-  
-  // FÜR SOMMERZEIT (März - Oktober) ÄNDERE ZU:
-  // long gmtOffset_sec = 3600;    // 1 Stunde
-  // int daylightOffset_sec = 3600; // +1 Stunde Sommerzeit = UTC+2
-  
-  Serial.println("Zeitzone: UTC+1 (Winterzeit)");
-  Serial.println("Für Sommerzeit: WiFi.ino Zeile ~545 ändern!");
-  
-  // NTP-Server konfigurieren
-  configTime(gmtOffset_sec, daylightOffset_sec, "pool.ntp.org", "time.nist.gov");
-  
-  // Warte auf gültige Zeit (max 5 Sekunden)
-  int attempts = 0;
-  struct tm timeinfo;
-  while (!getLocalTime(&timeinfo) && attempts < 10) {
-    delay(500);
-    Serial.print(".");
-    attempts++;
-  }
-  
-  if (attempts < 10) {
-    // Zeit erfolgreich geholt
-    Serial.println("\n✓ Zeit empfangen!");
-    Serial.printf("NTP: %04d-%02d-%02d %02d:%02d:%02d\n",
-                  timeinfo.tm_year + 1900, timeinfo.tm_mon + 1, timeinfo.tm_mday,
-                  timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);
-    
-    // Setze RTC oder Dummy-Zeit
-    setCurrentTime(timeinfo.tm_year + 1900, 
-                   timeinfo.tm_mon + 1, 
-                   timeinfo.tm_mday,
-                   timeinfo.tm_hour, 
-                   timeinfo.tm_min, 
-                   timeinfo.tm_sec);
-    
-    Serial.println("Zeit in RTC/Dummy gesetzt!");
-    
-    // Nochmal zur Bestätigung auslesen
-    DateTime now = getCurrentTime();
-    Serial.printf("RTC/Dummy Check: %04d-%02d-%02d %02d:%02d:%02d\n",
-                  now.year(), now.month(), now.day(),
-                  now.hour(), now.minute(), now.second());
-  } else {
-    Serial.println("\n✗ NTP Timeout!");
   }
 }

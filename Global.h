@@ -234,7 +234,9 @@ void handleWiFiListButtons(int x, int y);
 void handleWiFiKeyboardButtons(int x, int y);
 void scanWiFiNetworks();
 void connectToWiFi();
-void syncTimeFromNTP();
+bool syncTimeFromNTP();
+void updateWiFiBackground();
+uint32_t germanTimeFromUtc(uint32_t utc);
 
 void handleSideButtons();
 void handleSensor(bool currState, bool wasPressed, bool &stripOn, int startLED, int endLED, 

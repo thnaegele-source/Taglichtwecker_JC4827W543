@@ -223,8 +223,46 @@ void drawMountains() {
   gfx->fillTriangle(270, 180, 390, 125, 510, 180, nearestColor);
 }
 
+// ══════════════════════════════════════════════════════════
+// FLACKERFREIES ZEICHNEN
+// ══════════════════════════════════════════════════════════
+// Zwischen beginFrame() und endFrame() zeichnet gfx unsichtbar in einen Puffer
+// im PSRAM, endFrame() zeigt das fertige Bild an. Ohne PSRAM wird wie bisher
+// direkt auf das Display gezeichnet. Nicht verschachteln.
+static Arduino_GFX *displayGfx = nullptr;  // Echtes Display, solange gfx umgelenkt ist
+
+void beginFrame() {
+  static Arduino_Canvas *canvas = nullptr;
+  static bool tried = false;
+  
+  if (!tried) {
+    tried = true;
+    if (psramFound()) {
+      canvas = new Arduino_Canvas(SCREEN_WIDTH, SCREEN_HEIGHT, gfx);
+      if (!canvas->begin(GFX_SKIP_OUTPUT_BEGIN)) {
+        delete canvas;
+        canvas = nullptr;
+      }
+    }
+    Serial.println(canvas ? "Bildpuffer im PSRAM aktiv" : "Kein PSRAM: Bildaufbau bleibt sichtbar");
+  }
+  
+  if (canvas) {
+    displayGfx = gfx;
+    gfx = canvas;
+  }
+}
+
+void endFrame() {
+  if (!displayGfx) return;
+  gfx->flush();
+  gfx = displayGfx;
+  displayGfx = nullptr;
+}
+
 void drawMainScreen() {
   DateTime n = getCurrentTime();
+  beginFrame();
   
   // ═══════════════════════════════════════════════════════
   // KRITISCH: IMMER KOMPLETTEN SCREEN LÖSCHEN!
@@ -370,6 +408,7 @@ void drawMainScreen() {
   // WIFI-STATUS ICON (oben rechts)
   // ═══════════════════════════════════════════════════════
   drawWiFiIcon();
+  endFrame();
 }
 
 // ══════════════════════════════════════════════════════════
@@ -507,6 +546,8 @@ void updateMainScreenTime(DateTime now) {
       lastSunriseUpdate = millis();
       lastSunriseProgress = progress;
       
+      beginFrame();
+      
       // ═══════════════════════════════════════════════════════
       // KRITISCH: Screen löschen um Artefakte zu vermeiden!
       // ═══════════════════════════════════════════════════════
@@ -602,6 +643,7 @@ void updateMainScreenTime(DateTime now) {
       drawSunsetButton();
       drawStatusBetweenButtons();
       drawWiFiIcon();  // WiFi-Status oben rechts
+      endFrame();
     }
     return;
   }

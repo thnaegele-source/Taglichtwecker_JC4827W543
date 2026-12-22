@@ -20,6 +20,8 @@
 > - WLAN und Uhrzeit gleicht `WiFiSync.ino` nicht blockierend im Hintergrund ab (Wiederholung jede Minute, NTP alle 3 h).
 >   `syncTimeFromNTP()` liegt jetzt dort. Sommer-/Winterzeit wird in `germanTimeFromUtc()` ohne `setenv/tzset`
 >   berechnet: Die manuelle Umstellung (Abschnitt 2) entfällt, Aufgabe 7 ist erledigt.
+> - Der Hauptscreen wird zwischen `beginFrame()`/`endFrame()` in einen PSRAM-Puffer gezeichnet (kein sichtbarer
+>   Neuaufbau jede Minute). Beim Start steht der Grund des letzten Neustarts auf dem Display.
 > - Weitere Screens liegen gesammelt in `Screens.ino`, LED-Verläufe in `Animations.ino`.
 
 ---

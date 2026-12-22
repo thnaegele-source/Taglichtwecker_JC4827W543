@@ -1,8 +1,24 @@
 #include "Global.h"
 
+// Grund des letzten Neustarts als Klartext (Diagnose)
+const char *resetReasonText() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:  return "Einschalten";
+    case ESP_RST_EXT:      return "Reset-Taste";
+    case ESP_RST_SW:       return "Software-Neustart";
+    case ESP_RST_PANIC:    return "ABSTURZ";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT:      return "WATCHDOG";
+    case ESP_RST_BROWNOUT: return "UNTERSPANNUNG";
+    default:               return "Unbekannt";
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   delay(500);
+  Serial.printf("Letzter Neustart: %s (%d)\n", resetReasonText(), (int)esp_reset_reason());
   
   // ======================================
   // DISPLAY INITIALISIERUNG
@@ -95,6 +111,10 @@ void setup() {
     gfx->setTextColor(TFT_RED);
     gfx->println("TOUCH INIT FEHLER");
   }
+  
+  gfx->setTextColor(TFT_YELLOW);
+  gfx->setCursor(10, 80);
+  gfx->printf("Neustart: %s (%d)", resetReasonText(), (int)esp_reset_reason());
   
   delay(3000);
   

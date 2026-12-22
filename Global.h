@@ -192,6 +192,8 @@ extern uint32_t sunriseColors[10];
 // ======================================
 // FUNKTIONSDEKLARATIONEN
 // ======================================
+void beginFrame();
+void endFrame();
 void drawMainScreen();
 void drawLightButton();
 void drawSunsetButton();

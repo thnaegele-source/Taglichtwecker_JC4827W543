@@ -1,524 +1,341 @@
 #include "Global.h"
+#include "Ui.h"
+
+// Zeichnen und Bedienen liegen je Bildschirm zusammen und nutzen dieselben
+// UiRect-Flächen: Verschiebt man eine Karte, wandert die Trefferfläche mit.
 
 // ======================================
-// MENU SCREEN 1
+// MENÜ
 // ======================================
+struct MenuTile {
+  const char *title;
+  UiIcon icon;
+  uint32_t color;
+  int screen;
+};
+
+static const MenuTile menuTiles[] = {
+  {"Wecker",        ICON_ALARM,          0x3D8BFF, SCREEN_ALARM},
+  {"Aufwachlicht",  ICON_WB_TWILIGHT,    0xFF9F2E, SCREEN_SUNRISE},
+  {"Abendlicht",    ICON_NIGHTS_STAY,    0x6E6CF0, SCREEN_ABENDLICHT},
+  {"Einschlafen",   ICON_BEDTIME,        0xC0508A, SCREEN_SUNSET},
+  {"Uhrzeit",       ICON_SCHEDULE,       0x4A5568, SCREEN_TIME},
+  {"Datum",         ICON_CALENDAR_MONTH, 0xE5533D, SCREEN_DATE},
+  {"Display",       ICON_BRIGHTNESS_6,   0x1FA2A8, SCREEN_DISPLAY},
+  {"WLAN",          ICON_WIFI,           0x34A853, SCREEN_WIFI_LIST},
+};
+
+static UiRect menuTileRect(int i) {
+  return {(int16_t)(12 + (i % 4) * 116), (int16_t)(56 + (i / 4) * 106), 108, 100};
+}
+
 void drawMenuScreen() {
-  gfx->fillScreen(TFT_BLACK);
-  gfx->setTextColor(TFT_WHITE);
-  gfx->setTextSize(3);
-  gfx->setCursor(180, 20);
-  gfx->print("MENU");
-  
-  String items[] = {"UHRZEIT", "DATUM", "WECKER", "SUNRISE", "DISPLAY"};
-  int startY = 60;
-  int buttonWidth = 360;
-  int buttonHeight = 35;
-  int spacing = 10;
-  
-  for (int i = 0; i < 5; i++) {
-    int y = startY + i * (buttonHeight + spacing);
-    int x = (SCREEN_WIDTH - buttonWidth) / 2;
-    gfx->fillRoundRect(x, y, buttonWidth, buttonHeight, 8, TFT_DARKGREY);
-    gfx->setTextColor(TFT_WHITE);
-    gfx->setTextSize(2);
-    int textWidth = items[i].length() * 12;
-    gfx->setCursor(x + (buttonWidth - textWidth) / 2, y + 8);
-    gfx->print(items[i]);
+  uiBegin(true);
+  uiHeader("Einstellungen");
+  for (int i = 0; i < 8; i++) {
+    UiRect r = menuTileRect(i);
+    int16_t cx = r.x + r.w / 2;
+    uiFill({(int16_t)(cx - 32), (int16_t)(r.y + 4), 64, 64}, 17, menuTiles[i].color, 255);
+    uiIcon(iconLarge, cx, r.y + 36, menuTiles[i].icon);
+    uiText(fontSmall, cx, r.y + 88, menuTiles[i].title, UI_TEXT, UI_CENTER);
+  }
+  uiEnd();
+}
+
+void handleMenuButtons(int x, int y) {
+  for (int i = 0; i < 8; i++) {
+    if (!menuTileRect(i).contains(x, y)) continue;
+    if (menuTiles[i].screen == SCREEN_WIFI_LIST) {
+      currentScreen = SCREEN_WIFI_LIST;
+      scanWiFiNetworks();
+    } else {
+      openScreen(menuTiles[i].screen);
+    }
+    return;
   }
 }
 
 // ======================================
-// MENU SCREEN 2
+// GEMEINSAME BAUSTEINE
 // ======================================
-void drawMenuScreen2() {
-  gfx->fillScreen(TFT_BLACK);
-  gfx->setTextColor(TFT_WHITE);
-  gfx->setTextSize(3);
-  gfx->setCursor(160, 20);
-  gfx->print("MENU 2");
-  
-  String items[] = {"ABENDLICHT", "SUNSET", "WIFI"};
-  int startY = 60;
-  int buttonWidth = 360;
-  int buttonHeight = 35;
-  int spacing = 10;
-  
-  for (int i = 0; i < 3; i++) {
-    int y = startY + i * (buttonHeight + spacing);
-    int x = (SCREEN_WIDTH - buttonWidth) / 2;
-    gfx->fillRoundRect(x, y, buttonWidth, buttonHeight, 8, TFT_DARKGREY);
-    gfx->setTextColor(TFT_WHITE);
-    gfx->setTextSize(2);
-    int textWidth = items[i].length() * 12;
-    gfx->setCursor(x + (buttonWidth - textWidth) / 2, y + 8);
-    gfx->print(items[i]);
+static const UiRect halfLeft  = {12, 54, 222, 124};
+static const UiRect halfRight = {246, 54, 222, 124};
+
+static String twoDigits(int v) {
+  char text[8];
+  snprintf(text, sizeof(text), "%02d", v);
+  return text;
+}
+
+static int wrap(int value, int step, int count) {
+  return (value + step + count) % count;
+}
+
+static void drawTimeSteppers(int hour, int minute) {
+  uiStepper(halfLeft, "Stunde", twoDigits(hour).c_str(), "");
+  uiStepper(halfRight, "Minute", twoDigits(minute).c_str(), "");
+}
+
+static bool handleTimeSteppers(int x, int y, int &hour, int &minute) {
+  int h = uiStepperHit(halfLeft, x, y), m = uiStepperHit(halfRight, x, y);
+  hour = wrap(hour, h, 24);
+  minute = wrap(minute, m, 60);
+  return h || m;
+}
+
+static UiRect dayRect(int i) {
+  return {(int16_t)(12 + i * 66), 196, 60, 60};
+}
+
+static void drawDays(const bool *days, uint32_t color) {
+  static const char *names[] = {"Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"};
+  for (int i = 0; i < 7; i++) {
+    UiRect r = dayRect(i);
+    if (days[i]) uiFill(r, 30, color, 255);
+    else uiGlass(r, 30);
+    uiText(fontBody, r.x + 30, r.y + 37, names[i], days[i] ? UI_TEXT : UI_MUTED, UI_CENTER);
   }
-  
-  gfx->setTextColor(TFT_LIGHTGREY);
-  gfx->setTextSize(1);
-  gfx->setCursor(120, 250);
-  gfx->print("Swipe oben: Zurueck zu MENU");
+}
+
+static bool handleDays(int x, int y, bool *days) {
+  for (int i = 0; i < 7; i++) {
+    if (!dayRect(i).contains(x, y)) continue;
+    days[i] = !days[i];
+    return true;
+  }
+  return false;
+}
+
+static void drawLightSettings(const char *title, const char *hint, int duration, int brightness) {
+  uiBegin(true);
+  uiHeader(title);
+  uiStepper(halfLeft, "Dauer", String(duration).c_str(), "min", duration * 100 / 60);
+  uiStepper(halfRight, "Helligkeit", String(brightness).c_str(), "%", brightness);
+  uiText(fontBody, 240, 224, hint, UI_MUTED, UI_CENTER);
+  uiEnd();
+}
+
+static bool handleLightSettings(int x, int y, int &duration, int &brightness) {
+  int d = uiStepperHit(halfLeft, x, y), b = uiStepperHit(halfRight, x, y);
+  duration = constrain(duration + d, 1, 60);
+  brightness = constrain(brightness + b * 5, 10, 100);
+  return d || b;
 }
 
 // ======================================
-// TIME SCREEN
-// ======================================
-void drawTimeScreen() {
-  gfx->fillScreen(TFT_BLACK);
-  DateTime n = getCurrentTime();
-  
-  // DEBUG: RTC-Werte anzeigen!
-  Serial.printf("RTC ZEIT: %02d:%02d:%02d\n", n.hour(), n.minute(), n.second());
-  
-  gfx->setTextColor(TFT_WHITE);
-  gfx->setTextSize(2);
-  gfx->setCursor(100, 15);
-  gfx->print("UHRZEIT EINSTELLEN");
-  
-  // DEBUG: Zeige was die RTC wirklich zurückgibt
-  gfx->setTextSize(1);
-  gfx->setTextColor(TFT_YELLOW);
-  gfx->setCursor(10, 250);
-  gfx->printf("RTC: %02d:%02d", n.hour(), n.minute());
-  
-  // DEBUG: Touch-Koordinaten permanent anzeigen
-  gfx->setTextColor(TFT_GREEN);
-  gfx->setCursor(150, 250);
-  gfx->printf("Touch: X=%d, Y=%d", lastTouchX, lastTouchY);
-  
-  gfx->setTextColor(TFT_CYAN);
-  gfx->setCursor(320, 250);
-  gfx->print("Btn: X=320-450");
-  
-  // Stunde
-  gfx->setTextSize(2);
-  gfx->setTextColor(TFT_WHITE);
-  gfx->setCursor(80, 80);
-  gfx->print("Stunde: ");
-  gfx->setTextSize(4);
-  gfx->setCursor(230, 75);
-  gfx->printf("%02d", n.hour());
-  
-  // + / - Buttons
-  gfx->fillRoundRect(320, 70, 60, 50, 8, TFT_BLUE);
-  gfx->setTextColor(TFT_WHITE);
-  gfx->setTextSize(3);
-  gfx->setCursor(342, 82);
-  gfx->print("+");
-  
-  gfx->fillRoundRect(390, 70, 60, 50, 8, TFT_BLUE);
-  gfx->setCursor(412, 82);
-  gfx->print("-");
-  
-  // Minute
-  gfx->setTextSize(2);
-  gfx->setCursor(80, 160);
-  gfx->print("Minute: ");
-  gfx->setTextSize(4);
-  gfx->setCursor(230, 155);
-  gfx->printf("%02d", n.minute());
-  
-  // + / - Buttons
-  gfx->fillRoundRect(320, 150, 60, 50, 8, TFT_BLUE);
-  gfx->setTextSize(3);
-  gfx->setCursor(342, 162);
-  gfx->print("+");
-  
-  gfx->fillRoundRect(390, 150, 60, 50, 8, TFT_BLUE);
-  gfx->setCursor(412, 162);
-  gfx->print("-");
-}
-
-// ======================================
-// DATE SCREEN
-// ======================================
-void drawDateScreen() {
-  gfx->fillScreen(TFT_BLACK);
-  DateTime n = getCurrentTime();
-  gfx->setTextColor(TFT_WHITE);
-  gfx->setTextSize(2);
-  gfx->setCursor(120, 15);
-  gfx->print("DATUM EINSTELLEN");
-  
-  // Tag
-  gfx->setCursor(80, 65);
-  gfx->print("Tag: ");
-  gfx->setTextSize(4);
-  gfx->setCursor(190, 60);
-  gfx->printf("%02d", n.day());
-  
-  gfx->fillRoundRect(320, 55, 60, 50, 8, TFT_BLUE);
-  gfx->setTextSize(3);
-  gfx->setCursor(342, 67);
-  gfx->print("+");
-  
-  gfx->fillRoundRect(390, 55, 60, 50, 8, TFT_BLUE);
-  gfx->setCursor(412, 67);
-  gfx->print("-");
-  
-  // Monat
-  gfx->setTextSize(2);
-  gfx->setCursor(80, 125);
-  gfx->print("Monat: ");
-  gfx->setTextSize(4);
-  gfx->setCursor(190, 120);
-  gfx->printf("%02d", n.month());
-  
-  gfx->fillRoundRect(320, 115, 60, 50, 8, TFT_BLUE);
-  gfx->setTextSize(3);
-  gfx->setCursor(342, 127);
-  gfx->print("+");
-  
-  gfx->fillRoundRect(390, 115, 60, 50, 8, TFT_BLUE);
-  gfx->setCursor(412, 127);
-  gfx->print("-");
-  
-  // Jahr
-  gfx->setTextSize(2);
-  gfx->setCursor(80, 185);
-  gfx->print("Jahr: ");
-  gfx->setTextSize(4);
-  gfx->setCursor(190, 180);
-  gfx->printf("%04d", n.year());
-  
-  gfx->fillRoundRect(320, 175, 60, 50, 8, TFT_BLUE);
-  gfx->setTextSize(3);
-  gfx->setCursor(342, 187);
-  gfx->print("+");
-  
-  gfx->fillRoundRect(390, 175, 60, 50, 8, TFT_BLUE);
-  gfx->setCursor(412, 187);
-  gfx->print("-");
-  
-  // DEBUG: Touch-Koordinaten permanent anzeigen
-  gfx->setTextSize(1);
-  gfx->setTextColor(TFT_GREEN);
-  gfx->setCursor(10, 250);
-  gfx->printf("Touch: X=%d, Y=%d", lastTouchX, lastTouchY);
-  
-  gfx->setTextColor(TFT_CYAN);
-  gfx->setCursor(180, 250);
-  gfx->print("Buttons: X=320-450, Y=55/115/175");
-}
-
-// ======================================
-// ALARM SCREEN
+// WECKER
 // ======================================
 void drawAlarmScreen() {
-  gfx->fillScreen(TFT_BLACK);
-  gfx->setTextColor(TFT_WHITE);
-  gfx->setTextSize(3);
-  gfx->setCursor(180, 15);
-  gfx->print("WECKER");
-  
-  // Stunde
-  gfx->setTextSize(2);
-  gfx->setCursor(80, 55);
-  gfx->print("Stunde: ");
-  gfx->print(alarmSettings.hour);
-  
-  gfx->fillRoundRect(300, 50, 60, 50, 8, TFT_BLUE);
-  gfx->setTextSize(3);
-  gfx->setCursor(322, 62);
-  gfx->print("+");
-  
-  gfx->fillRoundRect(370, 50, 60, 50, 8, TFT_BLUE);
-  gfx->setCursor(392, 62);
-  gfx->print("-");
-  
-  // Minute
-  gfx->setTextSize(2);
-  gfx->setCursor(80, 115);
-  gfx->print("Minute: ");
-  gfx->print(alarmSettings.minute);
-  
-  gfx->fillRoundRect(300, 110, 60, 50, 8, TFT_BLUE);
-  gfx->setTextSize(3);
-  gfx->setCursor(322, 122);
-  gfx->print("+");
-  
-  gfx->fillRoundRect(370, 110, 60, 50, 8, TFT_BLUE);
-  gfx->setCursor(392, 122);
-  gfx->print("-");
-  
-  // Wochentage
-  gfx->drawRoundRect(30, 170, 420, 50, 8, TFT_WHITE);
-  const char* days[] = {"Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"};
-  for (int i = 0; i < 7; i++) {
-    int x = 50 + i * 55;
-    gfx->setTextSize(2);
-    gfx->setCursor(x, 178);
-    gfx->print(days[i]);
-    uint16_t col = alarmSettings.days[i] ? TFT_GREEN : TFT_DARKGREY;
-    gfx->fillRoundRect(x - 8, 200, 35, 35, 5, col);
+  uiBegin(true);
+  uiHeader("Wecker");
+  uiSwitch(alarmSettings.active, UI_GREEN);
+  drawTimeSteppers(alarmSettings.hour, alarmSettings.minute);
+  drawDays(alarmSettings.days, UI_BLUE);
+  uiEnd();
+}
+
+void handleAlarmButtons(int x, int y, bool repeat) {
+  bool changed = handleTimeSteppers(x, y, alarmSettings.hour, alarmSettings.minute);
+  if (!repeat && uiHeaderAction.contains(x, y)) {
+    alarmSettings.active = !alarmSettings.active;
+    changed = true;
   }
-  
-  // AN/AUS Button
-  uint16_t onCol = alarmSettings.active ? TFT_GREEN : TFT_RED;
-  gfx->fillRoundRect(170, 235, 140, 30, 8, onCol);
-  gfx->setTextColor(TFT_WHITE);
-  gfx->setTextSize(2);
-  gfx->setCursor(215, 240);
-  gfx->print(alarmSettings.active ? "AN" : "AUS");
+  if (!repeat) changed |= handleDays(x, y, alarmSettings.days);
+  if (changed) drawAlarmScreen();
 }
 
 // ======================================
-// SUNRISE SCREEN
+// AUFWACHLICHT (SONNENAUFGANG)
 // ======================================
-void drawSunriseScreen(int duration, int maxBrightness) {
-  gfx->fillScreen(TFT_BLACK);
-  gfx->setTextColor(TFT_WHITE);
-  gfx->setTextSize(3);
-  gfx->setCursor(110, 15);
-  gfx->print("Sonnenaufgang");
-  
-  // Dauer
-  gfx->setTextSize(2);
-  gfx->setCursor(80, 75);
-  gfx->print("Dauer: ");
-  gfx->printf("%d min", duration);
-  
-  gfx->fillRoundRect(300, 68, 60, 50, 8, TFT_BLUE);
-  gfx->setTextSize(3);
-  gfx->setCursor(322, 80);
-  gfx->print("+");
-  
-  gfx->fillRoundRect(370, 68, 60, 50, 8, TFT_BLUE);
-  gfx->setCursor(392, 80);
-  gfx->print("-");
-  
-  // Helligkeit
-  gfx->setTextSize(2);
-  gfx->setCursor(80, 145);
-  gfx->print("Helligkeit: ");
-  gfx->printf("%d%%", maxBrightness);
-  
-  gfx->fillRoundRect(300, 138, 60, 50, 8, TFT_BLUE);
-  gfx->setTextSize(3);
-  gfx->setCursor(322, 150);
-  gfx->print("+");
-  
-  gfx->fillRoundRect(370, 138, 60, 50, 8, TFT_BLUE);
-  gfx->setCursor(392, 150);
-  gfx->print("-");
+void drawSunriseScreen() {
+  drawLightSettings("Aufwachlicht", "So lange wird das Licht bis zur vollen Helligkeit heller",
+                    alarmSettings.sunriseDuration, alarmSettings.maxBrightness);
+}
+
+void handleSunriseButtons(int x, int y) {
+  if (handleLightSettings(x, y, alarmSettings.sunriseDuration, alarmSettings.maxBrightness)) drawSunriseScreen();
 }
 
 // ======================================
-// SUNSET SCREEN
+// EINSCHLAFEN (SONNENUNTERGANG)
 // ======================================
-void drawSunsetScreen(int duration, int brightness) {
-  gfx->fillScreen(TFT_BLACK);
-  gfx->setTextColor(TFT_RED);
-  gfx->setTextSize(3);
-  gfx->setCursor(180, 15);
-  gfx->print("SUNSET");
-  
-  // Dauer
-  gfx->setTextColor(TFT_WHITE);
-  gfx->setTextSize(2);
-  gfx->setCursor(50, 70);
-  gfx->print("Dauer: ");
-  gfx->print(duration);
-  gfx->print(" min");
-  
-  gfx->fillRoundRect(300, 63, 60, 60, 8, TFT_DARKGREY);
-  gfx->setTextSize(4);
-  gfx->setCursor(320, 78);
-  gfx->print("+");
-  
-  gfx->fillRoundRect(370, 63, 60, 60, 8, TFT_DARKGREY);
-  gfx->setCursor(390, 78);
-  gfx->print("-");
-  
-  // Helligkeit
-  gfx->setTextSize(2);
-  gfx->setCursor(50, 145);
-  gfx->print("Max: ");
-  gfx->print(brightness);
-  gfx->print(" %");
-  
-  gfx->fillRoundRect(300, 138, 60, 60, 8, TFT_DARKGREY);
-  gfx->setTextSize(4);
-  gfx->setCursor(320, 153);
-  gfx->print("+");
-  
-  gfx->fillRoundRect(370, 138, 60, 60, 8, TFT_DARKGREY);
-  gfx->setCursor(390, 153);
-  gfx->print("-");
-  
-  // Info
-  gfx->setTextColor(TFT_LIGHTGREY);
-  gfx->setTextSize(1);
-  gfx->setCursor(100, 220);
-  gfx->print("Rotes Licht zum Einschlafen");
-  
-  gfx->setCursor(130, 255);
-  gfx->print("Swipe: Zurueck zu MENU 2");
+void drawSunsetScreen() {
+  drawLightSettings("Einschlafen", "Warmes Licht, das langsam zu Rot wechselt",
+                    sunsetSettings.duration, sunsetSettings.maxBrightness);
+}
+
+void handleSunsetButtons(int x, int y) {
+  if (handleLightSettings(x, y, sunsetSettings.duration, sunsetSettings.maxBrightness)) drawSunsetScreen();
 }
 
 // ======================================
-// ABENDLICHT SCREEN
+// ABENDLICHT (ZEITPLAN)
 // ======================================
-void drawAbendlichtScreen(int duration, int brightness) {
-  gfx->fillScreen(TFT_BLACK);
-  gfx->setTextColor(TFT_RED);
-  gfx->setTextSize(3);
-  gfx->setCursor(130, 15);
-  gfx->print("ABENDLICHT");
-  
-  // Stunde
-  gfx->setTextColor(TFT_WHITE);
-  gfx->setTextSize(2);
-  gfx->setCursor(80, 55);
-  gfx->print("Stunde: ");
-  if (sunsetSettings.hour < 10) gfx->print("0");
-  gfx->print(sunsetSettings.hour);
-  
-  gfx->fillRoundRect(300, 50, 60, 50, 8, TFT_DARKGREY);
-  gfx->setTextSize(3);
-  gfx->setCursor(322, 62);
-  gfx->print("+");
-  
-  gfx->fillRoundRect(370, 50, 60, 50, 8, TFT_DARKGREY);
-  gfx->setCursor(392, 62);
-  gfx->print("-");
-  
-  // Minute
-  gfx->setTextSize(2);
-  gfx->setCursor(80, 115);
-  gfx->print("Minute: ");
-  if (sunsetSettings.minute < 10) gfx->print("0");
-  gfx->print(sunsetSettings.minute);
-  
-  gfx->fillRoundRect(300, 110, 60, 50, 8, TFT_DARKGREY);
-  gfx->setTextSize(3);
-  gfx->setCursor(322, 122);
-  gfx->print("+");
-  
-  gfx->fillRoundRect(370, 110, 60, 50, 8, TFT_DARKGREY);
-  gfx->setCursor(392, 122);
-  gfx->print("-");
-  
-  // Wochentage
-  gfx->drawRoundRect(30, 170, 420, 50, 8, TFT_WHITE);
-  const char* days[] = {"Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"};
-  for (int i = 0; i < 7; i++) {
-    int x = 50 + i * 55;
-    gfx->setTextSize(2);
-    gfx->setCursor(x, 178);
-    gfx->print(days[i]);
-    uint16_t col = sunsetSettings.days[i] ? TFT_RED : TFT_DARKGREY;
-    gfx->fillRoundRect(x - 8, 200, 35, 35, 5, col);
+void drawAbendlichtScreen() {
+  uiBegin(true);
+  uiHeader("Abendlicht");
+  uiSwitch(sunsetSettings.active, UI_GREEN);
+  drawTimeSteppers(sunsetSettings.hour, sunsetSettings.minute);
+  drawDays(sunsetSettings.days, UI_INDIGO);
+  uiEnd();
+}
+
+void handleAbendlichtButtons(int x, int y, bool repeat) {
+  bool changed = handleTimeSteppers(x, y, sunsetSettings.hour, sunsetSettings.minute);
+  if (!repeat && uiHeaderAction.contains(x, y)) {
+    sunsetSettings.active = !sunsetSettings.active;
+    changed = true;
   }
-  
-  // AN/AUS Button
-  uint16_t onCol = sunsetSettings.active ? TFT_RED : TFT_DARKGREY;
-  gfx->fillRoundRect(170, 235, 140, 30, 8, onCol);
-  gfx->setTextColor(TFT_WHITE);
-  gfx->setTextSize(2);
-  gfx->setCursor(215, 240);
-  gfx->print(sunsetSettings.active ? "AN" : "AUS");
+  if (!repeat) changed |= handleDays(x, y, sunsetSettings.days);
+  if (changed) drawAbendlichtScreen();
 }
 
 // ======================================
-// DISPLAY SCREEN
+// UHRZEIT
 // ======================================
+void drawTimeScreen() {
+  DateTime n = getCurrentTime();
+  uiBegin(true);
+  uiHeader("Uhrzeit");
+  drawTimeSteppers(n.hour(), n.minute());
+  uiText(fontBody, 240, 224, wifiConnected ? "Wird über WLAN automatisch gestellt" : "Mit WLAN stellt sich die Uhr von selbst",
+         UI_MUTED, UI_CENTER);
+  uiEnd();
+}
+
+void handleTimeButtons(int x, int y) {
+  DateTime n = getCurrentTime();
+  int hour = n.hour(), minute = n.minute();
+  if (!handleTimeSteppers(x, y, hour, minute)) return;
+  setCurrentTime(n.year(), n.month(), n.day(), hour, minute, n.second());
+  drawTimeScreen();
+}
+
+// ======================================
+// DATUM
+// ======================================
+static const UiRect dateCards[3] = {{12, 54, 146, 124}, {164, 54, 146, 124}, {316, 54, 152, 124}};
+
+static int daysInMonth(int year, int month) {
+  static const uint8_t days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  return (month == 2 && year % 4 == 0) ? 29 : days[month - 1];
+}
+
+void drawDateScreen() {
+  static const char *weekdays[] = {"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"};
+  DateTime n = getCurrentTime();
+  uiBegin(true);
+  uiHeader("Datum");
+  uiStepper(dateCards[0], "Tag", twoDigits(n.day()).c_str(), "");
+  uiStepper(dateCards[1], "Monat", twoDigits(n.month()).c_str(), "");
+  uiStepper(dateCards[2], "Jahr", twoDigits(n.year() % 100).c_str(), "");
+  uiText(fontTitle, 240, 224, weekdays[n.dayOfTheWeek()], UI_MUTED, UI_CENTER);
+  uiEnd();
+}
+
+void handleDateButtons(int x, int y) {
+  DateTime n = getCurrentTime();
+  int d = uiStepperHit(dateCards[0], x, y);
+  int m = uiStepperHit(dateCards[1], x, y);
+  int j = uiStepperHit(dateCards[2], x, y);
+  if (!d && !m && !j) return;
+  int year = constrain(n.year() + j, 2024, 2099);
+  int month = wrap(n.month() - 1, m, 12) + 1;
+  int length = daysInMonth(year, month);
+  int day = d ? wrap(n.day() - 1, d, length) + 1 : min<int>(n.day(), length);
+  setCurrentTime(year, month, day, n.hour(), n.minute(), n.second());
+  drawDateScreen();
+}
+
+// ======================================
+// DISPLAY
+// ======================================
+static UiRect displayRow(int i) { return {12, (int16_t)(54 + i * 71), 456, 65}; }
+
+// Fünf kleine Stepper: Zeile 0/1 Stunde und Minute, Zeile 2 nur rechts
+static UiRect displayCell(int row, int col) {
+  return {(int16_t)(166 + col * 150), (int16_t)(displayRow(row).y + 4), 148, 57};
+}
+
+static void drawSmallStepper(UiRect r, const char *value) {
+  int16_t cy = r.y + r.h / 2;
+  for (int side = 0; side < 2; side++) {
+    int16_t bx = side ? r.x + r.w - 24 : r.x + 24;
+    uiFill({(int16_t)(bx - 20), (int16_t)(cy - 20), 40, 40}, 20, 0xFFFFFF, 45);
+    uiIcon(iconSmall, bx, cy, side ? ICON_ADD : ICON_REMOVE);
+  }
+  uiText(fontTitle, r.x + r.w / 2, cy + 8, value, UI_TEXT, UI_CENTER);
+}
+
+static int smallStepperHit(UiRect r, int x, int y) {
+  if (!r.contains(x, y)) return 0;
+  return x < r.x + 54 ? -1 : x >= r.x + r.w - 54 ? 1 : 0;
+}
+
 void drawDisplayScreen() {
-  gfx->fillScreen(TFT_BLACK);
-  gfx->setTextColor(TFT_WHITE);
-  gfx->setTextSize(2);
-  gfx->setCursor(80, 8);
-  gfx->print("DISPLAY EINSTELLUNG");
-  
-  // Dunkel ab
-  gfx->setTextColor(TFT_CYAN);
-  gfx->setCursor(30, 40);
-  gfx->print("Dunkel ab:");
-  
-  gfx->setTextColor(TFT_WHITE);
-  gfx->setTextSize(3);
-  gfx->setCursor(30, 62);
-  gfx->printf("%02d:%02d", displaySettings.darkHour, displaySettings.darkMinute);
-  
-  // H/M Buttons
-  gfx->setTextSize(1);
-  gfx->setCursor(180, 67);
-  gfx->print("H");
-  
-  gfx->fillRoundRect(200, 60, 50, 30, 5, TFT_BLUE);
-  gfx->setTextSize(2);
-  gfx->setCursor(218, 65);
-  gfx->print("+");
-  
-  gfx->fillRoundRect(260, 60, 50, 30, 5, TFT_BLUE);
-  gfx->setCursor(278, 65);
-  gfx->print("-");
-  
-  gfx->setTextSize(1);
-  gfx->setCursor(180, 97);
-  gfx->print("M");
-  
-  gfx->fillRoundRect(200, 92, 50, 30, 5, TFT_BLUE);
-  gfx->setTextSize(2);
-  gfx->setCursor(218, 97);
-  gfx->print("+");
-  
-  gfx->fillRoundRect(260, 92, 50, 30, 5, TFT_BLUE);
-  gfx->setCursor(278, 97);
-  gfx->print("-");
-  
-  // Hell ab
-  gfx->setTextColor(TFT_GREEN);
-  gfx->setCursor(30, 135);
-  gfx->print("Hell ab:");
-  
-  gfx->setTextColor(TFT_WHITE);
-  gfx->setTextSize(3);
-  gfx->setCursor(30, 157);
-  gfx->printf("%02d:%02d", displaySettings.alwaysOnHour, displaySettings.alwaysOnMinute);
-  
-  // H/M Buttons
-  gfx->setTextSize(1);
-  gfx->setCursor(180, 162);
-  gfx->print("H");
-  
-  gfx->fillRoundRect(200, 155, 50, 30, 5, TFT_BLUE);
-  gfx->setTextSize(2);
-  gfx->setCursor(218, 160);
-  gfx->print("+");
-  
-  gfx->fillRoundRect(260, 155, 50, 30, 5, TFT_BLUE);
-  gfx->setCursor(278, 160);
-  gfx->print("-");
-  
-  gfx->setTextSize(1);
-  gfx->setCursor(180, 192);
-  gfx->print("M");
-  
-  gfx->fillRoundRect(200, 187, 50, 30, 5, TFT_BLUE);
-  gfx->setTextSize(2);
-  gfx->setCursor(218, 192);
-  gfx->print("+");
-  
-  gfx->fillRoundRect(260, 187, 50, 30, 5, TFT_BLUE);
-  gfx->setCursor(278, 192);
-  gfx->print("-");
-  
-  // Display hell für
-  gfx->setTextColor(TFT_YELLOW);
-  gfx->setCursor(30, 230);
-  gfx->print("Display hell:");
-  
-  gfx->setTextColor(TFT_WHITE);
-  gfx->setCursor(30, 248);
-  gfx->printf("%d s", brightOptions[displaySettings.brightDurationIndex]);
-  
-  gfx->fillRoundRect(200, 243, 50, 30, 5, TFT_BLUE);
-  gfx->setCursor(218, 248);
-  gfx->print("+");
-  
-  gfx->fillRoundRect(260, 243, 50, 30, 5, TFT_BLUE);
-  gfx->setCursor(278, 248);
-  gfx->print("-");
+  static const char *titles[] = {"Dunkel ab", "Hell ab", "Leuchtdauer"};
+  static const char *infos[] = {"Stunde : Minute", "Stunde : Minute", "nach Berührung"};
+  uiBegin(true);
+  uiHeader("Display");
+  for (int i = 0; i < 3; i++) {
+    UiRect r = displayRow(i);
+    uiGlass(r, 20);
+    uiText(fontBody, r.x + 18, r.y + 29, titles[i]);
+    uiText(fontSmall, r.x + 18, r.y + 49, infos[i], UI_MUTED);
+  }
+  drawSmallStepper(displayCell(0, 0), twoDigits(displaySettings.darkHour).c_str());
+  drawSmallStepper(displayCell(0, 1), twoDigits(displaySettings.darkMinute).c_str());
+  drawSmallStepper(displayCell(1, 0), twoDigits(displaySettings.alwaysOnHour).c_str());
+  drawSmallStepper(displayCell(1, 1), twoDigits(displaySettings.alwaysOnMinute).c_str());
+  int seconds = brightOptions[displaySettings.brightDurationIndex];
+  String text = seconds < 60 ? String(seconds) + " s" : String(seconds / 60) + " min";
+  drawSmallStepper(displayCell(2, 1), text.c_str());
+  uiEnd();
+}
+
+void handleDisplayButtons(int x, int y) {
+  int dh = smallStepperHit(displayCell(0, 0), x, y), dm = smallStepperHit(displayCell(0, 1), x, y);
+  int hh = smallStepperHit(displayCell(1, 0), x, y), hm = smallStepperHit(displayCell(1, 1), x, y);
+  int s = smallStepperHit(displayCell(2, 1), x, y);
+  if (!dh && !dm && !hh && !hm && !s) return;
+  displaySettings.darkHour = wrap(displaySettings.darkHour, dh, 24);
+  displaySettings.darkMinute = wrap(displaySettings.darkMinute, dm, 60);
+  displaySettings.alwaysOnHour = wrap(displaySettings.alwaysOnHour, hh, 24);
+  displaySettings.alwaysOnMinute = wrap(displaySettings.alwaysOnMinute, hm, 60);
+  displaySettings.brightDurationIndex = constrain(displaySettings.brightDurationIndex + s, 0, 6);
+  drawDisplayScreen();
+}
+
+// ======================================
+// NAVIGATION
+// ======================================
+void drawCurrentScreen() {
+  switch (currentScreen) {
+    case SCREEN_MAIN:          drawMainScreen(); break;
+    case SCREEN_MENU_LIST:     drawMenuScreen(); break;
+    case SCREEN_TIME:          drawTimeScreen(); break;
+    case SCREEN_DATE:          drawDateScreen(); break;
+    case SCREEN_ALARM:         drawAlarmScreen(); break;
+    case SCREEN_SUNRISE:       drawSunriseScreen(); break;
+    case SCREEN_DISPLAY:       drawDisplayScreen(); break;
+    case SCREEN_ABENDLICHT:    drawAbendlichtScreen(); break;
+    case SCREEN_SUNSET:        drawSunsetScreen(); break;
+    case SCREEN_WIFI_LIST:     drawWiFiListScreen(); break;
+    case SCREEN_WIFI_KEYBOARD: drawWiFiKeyboardScreen(); break;
+  }
+}
+
+void openScreen(int screen) {
+  currentScreen = screen;
+  drawCurrentScreen();
+}
+
+void goBack() {
+  switch (currentScreen) {
+    case SCREEN_MAIN:          break;
+    case SCREEN_MENU_LIST:     openScreen(SCREEN_MAIN); break;
+    case SCREEN_WIFI_KEYBOARD:
+    case SCREEN_WIFI_STATUS:   openScreen(SCREEN_WIFI_LIST); break;
+    default:                   openScreen(SCREEN_MENU_LIST); break;
+  }
 }

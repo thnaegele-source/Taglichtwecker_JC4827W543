@@ -8,3 +8,12 @@ mit WS2812-LED-Streifen.
 - Bibliotheken: GFX Library for Arduino, TouchLib, Adafruit NeoPixel, RTClib
 - Hardware, Stand und offene Aufgaben: [CLAUDE.md](CLAUDE.md)
 - `referenz/tft_espi_alt/`: alter TFT_eSPI-Code, nur als Vorlage
+
+## Vorschau am PC
+
+`tools/sim/run.sh` (braucht g++ und Python mit Pillow) bedient den Sketch simuliert und legt Bilder in `tools/sim/build/` ab.
+
+## Fremde Inhalte
+
+- Schrift [Inter](https://rsms.me/inter/), SIL Open Font License 1.1 (`tools/OFL-Inter.txt`)
+- Symbole [Material Symbols](https://fonts.google.com/icons), Apache License 2.0

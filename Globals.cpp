@@ -62,10 +62,6 @@ bool rightStripOn = false;
 bool lastLeftState = HIGH;
 bool lastRightState = HIGH;
 
-// Touch Debug
-int lastTouchX = 0;
-int lastTouchY = 0;
-
 // WiFi
 String wifiSSID = "";
 String wifiPassword = "";
@@ -76,7 +72,8 @@ bool wifiConnected = false;
 
 // WiFi Keyboard State
 bool keyboardShiftActive = false;
-bool keyboardSymbolMode = false;
+int keyboardPage = 0;
+bool passwordVisible = false;
 
 int savedBrightness = 60;
 bool isDimming = false;

@@ -62,7 +62,6 @@
 // ======================================
 #define SCREEN_MAIN       0
 #define SCREEN_MENU_LIST  1
-#define SCREEN_MENU_LIST2 2
 #define SCREEN_TIME       3
 #define SCREEN_DATE       4
 #define SCREEN_ALARM      5
@@ -114,10 +113,6 @@ extern unsigned long lastScreenTime;
 extern bool leftStripOn, rightStripOn;
 extern bool lastLeftState, lastRightState;
 
-// Touch Debug
-extern int lastTouchX;
-extern int lastTouchY;
-
 // WiFi
 extern String wifiSSID;
 extern String wifiPassword;
@@ -128,7 +123,8 @@ extern bool wifiConnected;
 
 // WiFi Keyboard State
 extern bool keyboardShiftActive;
-extern bool keyboardSymbolMode;
+extern int keyboardPage;       // 0 = Buchstaben, 1 = Ziffern, 2 = weitere Zeichen
+extern bool passwordVisible;
 
 extern int savedBrightness;
 extern bool isDimming;
@@ -192,46 +188,37 @@ extern uint32_t sunriseColors[10];
 // ======================================
 // FUNKTIONSDEKLARATIONEN
 // ======================================
-void beginFrame();
-void endFrame();
 void drawMainScreen();
-void drawLightButton();
-void drawSunsetButton();
-void drawStatusBetweenButtons();
-void drawWiFiIcon();
 void updateMainScreenTime(DateTime now);
-uint16_t getSkyColor(int hour, int minute, int y);
-uint16_t getGroundColor();
-void getMountainColors(uint16_t &backColor, uint16_t &midColor, uint16_t &frontColor, uint16_t &nearestColor);
-void drawStars();
-void drawStarsWithColor(uint16_t brightColor, uint16_t dimColor);
-void drawMountains();
-
 void drawMenuScreen();
-void drawMenuScreen2();
 void drawTimeScreen();
 void drawDateScreen();
 void drawAlarmScreen();
-void drawSunriseScreen(int duration, int brightness);
-void drawAbendlichtScreen(int duration, int brightness);
-void drawSunsetScreen(int duration, int brightness);
+void drawSunriseScreen();
+void drawAbendlichtScreen();
+void drawSunsetScreen();
 void drawDisplayScreen();
 
-void handleTouchInput(DateTime now);
-void handleButtonPress(int x, int y, DateTime now);
-void handleButtonRepeat(int x, int y);
+// Navigation
+void drawCurrentScreen();
+void openScreen(int screen);
+void goBack();
+
+void handleTouchInput();
+void handleMainButtons(int x, int y);
+void handleMenuButtons(int x, int y);
 void handleDisplayButtons(int x, int y);
 void handleTimeButtons(int x, int y);
 void handleDateButtons(int x, int y);
-void handleAlarmButtons(int x, int y);
+void handleAlarmButtons(int x, int y, bool repeat);
 void handleSunriseButtons(int x, int y);
-void handleAbendlichtButtons(int x, int y);
+void handleAbendlichtButtons(int x, int y, bool repeat);
 void handleSunsetButtons(int x, int y);
 
 // WiFi Funktionen
 void drawWiFiListScreen();
 void drawWiFiKeyboardScreen();
-void drawWiFiStatusScreen(String message);
+void scrollWiFiList(int rows);
 void handleWiFiListButtons(int x, int y);
 void handleWiFiKeyboardButtons(int x, int y);
 void scanWiFiNetworks();

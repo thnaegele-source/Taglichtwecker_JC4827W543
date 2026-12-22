@@ -161,10 +161,6 @@ void handleSensor(
         }
         strip.show();
         Serial.printf("%s: Sonnenaufgang STOPP - ALLE LEDs AUS\n", side);
-        
-        if (currentScreen == SCREEN_MAIN) {
-          drawLightButton();
-        }
       } else {
         leftStripOn = false;
         rightStripOn = false;
@@ -182,10 +178,6 @@ void handleSensor(
         screenSunriseStartTime = millis();
         strip.setBrightness(1);
         Serial.printf("%s: Sonnenaufgang START\n", side);
-        
-        if (currentScreen == SCREEN_MAIN) {
-          drawLightButton();
-        }
       }
       return;
     }
@@ -306,13 +298,7 @@ void handleBacklight() {
     backlightWasOn = shouldOn;
     digitalWrite(TFT_BL, shouldOn ? HIGH : LOW);
     
-    if (shouldOn) {
-      if (currentScreen == SCREEN_MAIN) {
-        drawMainScreen();
-      } else if (currentScreen == SCREEN_MENU_LIST) {
-        drawMenuScreen();
-      }
-    }
+    if (shouldOn) drawCurrentScreen();
   }
 }
 
@@ -356,7 +342,6 @@ void checkAlarmTrigger() {
     strip.clear();
     strip.show();
     alarmTriggeredThisMinute = true;
-    drawLightButton();
   }
 }
 
@@ -392,10 +377,5 @@ void checkSunsetTrigger() {
     strip.clear();
     strip.show();
     sunsetTriggeredThisMinute = true;
-    
-    if (currentScreen == SCREEN_MAIN) {
-      drawSunsetButton();
-      drawStatusBetweenButtons();
-    }
   }
 }

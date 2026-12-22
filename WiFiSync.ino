@@ -76,12 +76,6 @@ bool syncTimeFromNTP() {
 // ======================================
 // HINTERGRUND-ABGLEICH
 // ======================================
-static void setWiFiConnected(bool connected) {
-  if (wifiConnected == connected) return;
-  wifiConnected = connected;
-  if (currentScreen == SCREEN_MAIN) drawWiFiIcon();
-}
-
 void updateWiFiBackground() {
   static bool attempting = false;
   static unsigned long attemptStart = 0;
@@ -104,14 +98,14 @@ void updateWiFiBackground() {
       attempting = false;
       Serial.printf("✓ WLAN im Hintergrund verbunden, IP: %s\n", WiFi.localIP().toString().c_str());
     }
-    setWiFiConnected(true);
+    wifiConnected = true;
     if (!ntpStarted) startNtp();
     return;
   }
 
   if (wifiConnected) {
     Serial.println("WLAN-Verbindung verloren");
-    setWiFiConnected(false);
+    wifiConnected = false;
     ntpStarted = false;  // Nach dem Wiederverbinden sofort neu abgleichen
     waitStart = millis();
     waitTime = WIFI_LOST_DELAY;

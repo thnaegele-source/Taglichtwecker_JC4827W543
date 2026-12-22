@@ -20,9 +20,14 @@
 > - WLAN und Uhrzeit gleicht `WiFiSync.ino` nicht blockierend im Hintergrund ab (Wiederholung jede Minute, NTP alle 3 h).
 >   `syncTimeFromNTP()` liegt jetzt dort. Sommer-/Winterzeit wird in `germanTimeFromUtc()` ohne `setenv/tzset`
 >   berechnet: Die manuelle Umstellung (Abschnitt 2) entfällt, Aufgabe 7 ist erledigt.
-> - Der Hauptscreen wird zwischen `beginFrame()`/`endFrame()` in einen PSRAM-Puffer gezeichnet (kein sichtbarer
->   Neuaufbau jede Minute). Beim Start steht der Grund des letzten Neustarts auf dem Display.
-> - Weitere Screens liegen gesammelt in `Screens.ino`, LED-Verläufe in `Animations.ino`.
+> - **Neue Oberfläche:** `Ui.h/.cpp` (geglättete Schrift, Milchglas-Karten, Schalter, Stepper), `Panorama.cpp`
+>   (Hintergrundfoto, per Tageszeit eingefärbt, Bayer-Dithering gegen Streifen). Alles wird zwischen `uiBegin()` und
+>   `uiEnd()` in einen PSRAM-Puffer gezeichnet; `gfx->*` nur noch für die Fehlermeldung ohne PSRAM.
+>   Aufgaben 4, 5, 6 und 8 aus Abschnitt 6 sind damit umgesetzt.
+> - `Screens.ino`: Menü und Einstellungen, Zeichnen und Bedienen je Bildschirm zusammen (gleiche `UiRect`).
+>   `Input.ino` erkennt nur noch Tippen, Halten und Wischen. LED-Verläufe in `Animations.ino`.
+> - Vorschau ohne Board: `tools/sim/run.sh` übersetzt den Sketch am PC, klickt sich durch und speichert Bilder.
+> - `UiFonts.h`, `UiIcons.h`, `Panorama.h` erzeugt `tools/build_assets.py`; nicht von Hand ändern.
 
 ---
 

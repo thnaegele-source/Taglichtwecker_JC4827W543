@@ -1,4 +1,5 @@
 #include "Global.h"
+#include "Ui.h"
 
 // Grund des letzten Neustarts als Klartext (Diagnose)
 const char *resetReasonText() {
@@ -13,6 +14,14 @@ const char *resetReasonText() {
     case ESP_RST_BROWNOUT: return "UNTERSPANNUNG";
     default:               return "Unbekannt";
   }
+}
+
+static void drawSplash(const char *title, const char *text) {
+  uiBegin(true);
+  uiIcon(iconLarge, 240, 96, ICON_WB_TWILIGHT, UI_AMBER);
+  uiText(fontTitle, 240, 152, title, UI_TEXT, UI_CENTER);
+  uiText(fontBody, 240, 186, text, UI_MUTED, UI_CENTER);
+  uiEnd();
 }
 
 void setup() {
@@ -30,93 +39,40 @@ void setup() {
     while(1) delay(100);
   }
   
-  // Schneller Farbtest
-  gfx->fillScreen(TFT_RED);
-  delay(200);
-  gfx->fillScreen(TFT_GREEN);
-  delay(200);
-  gfx->fillScreen(TFT_BLUE);
-  delay(200);
-  
-  // ======================================
-  // I2C SCANNER AUF DISPLAY
-  // ======================================
   gfx->fillScreen(TFT_BLACK);
-  gfx->setTextColor(TFT_WHITE);
-  gfx->setTextSize(2);
-  gfx->setCursor(10, 10);
-  gfx->println("I2C SCANNER (SDA=8, SCL=4)");
-  
-  Wire.begin(TOUCH_SDA, TOUCH_SCL);
-  delay(50);
-  
-  byte error, address;
-  int yPos = 40;
-  bool gt911Found = false;
-  
-  for(address = 1; address < 127; address++) {
-    Wire.beginTransmission(address);
-    error = Wire.endTransmission();
-    if (error == 0) {
-      gfx->setCursor(10, yPos);
-      gfx->print("Adresse: 0x");
-      if (address < 16) gfx->print("0");
-      gfx->print(address, HEX);
-      
-      // GT911 kann auf 0x5D oder 0x14 sein
-      if (address == 0x5D) {
-        gfx->setTextColor(TFT_GREEN);
-        gfx->print(" <- GT911 (0x5D)");
-        gt911Found = true;
-      } else if (address == 0x14) {
-        gfx->setTextColor(TFT_GREEN);
-        gfx->print(" <- GT911 (0x14)");
-        gt911Found = true;
-      }
-      
-      gfx->setTextColor(TFT_WHITE);
-      yPos += 25;
-    }
+  if (!uiInit()) {
+    gfx->setTextColor(TFT_WHITE);
+    gfx->setTextSize(2);
+    gfx->setCursor(10, 100);
+    gfx->println("Kein PSRAM gefunden.");
+    gfx->println(" Arduino IDE: PSRAM = OPI PSRAM");
+    while (1) delay(100);
   }
-  
-  if (!gt911Found) {
-    gfx->setCursor(10, 40);
-    gfx->setTextColor(TFT_RED);
-    gfx->println("KEIN GT911 GEFUNDEN!");
-    gfx->setTextColor(TFT_YELLOW);
-    gfx->setCursor(10, 70);
-    gfx->println("Pins 8/4 falsch?");
-    gfx->setCursor(10, 95);
-    gfx->println("Oder Hardware Problem?");
-  }
-  
-  delay(5000);  // 5 Sekunden anzeigen - FOTO MACHEN!
   
   // ======================================
   // TOUCH INIT
   // ======================================
-  gfx->fillScreen(TFT_BLACK);
-  gfx->setTextColor(TFT_WHITE);
-  gfx->setTextSize(2);
-  gfx->setCursor(10, 10);
-  gfx->println("Touch Init...");
+  Wire.begin(TOUCH_SDA, TOUCH_SCL);
+  delay(50);
+  Serial.print("I2C-Geräte:");
+  for (byte address = 1; address < 127; address++) {
+    Wire.beginTransmission(address);
+    if (Wire.endTransmission() == 0) Serial.printf(" 0x%02X", address);  // GT911: 0x5D oder 0x14, RTC: 0x68
+  }
+  Serial.println();
   
   bool touchOK = touch.init();
+  Serial.println(touchOK ? "Touch OK" : "TOUCH INIT FEHLER");
   
-  gfx->setCursor(10, 40);
-  if (touchOK) {
-    gfx->setTextColor(TFT_GREEN);
-    gfx->println("TOUCH INIT OK");
-  } else {
-    gfx->setTextColor(TFT_RED);
-    gfx->println("TOUCH INIT FEHLER");
-  }
-  
-  gfx->setTextColor(TFT_YELLOW);
-  gfx->setCursor(10, 80);
-  gfx->printf("Neustart: %s (%d)", resetReasonText(), (int)esp_reset_reason());
-  
-  delay(3000);
+  // Startbild. Probleme (Touch, unerwarteter Neustart) bleiben kurz lesbar stehen.
+  esp_reset_reason_t reason = esp_reset_reason();
+  bool crashed = reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT || reason == ESP_RST_TASK_WDT ||
+                 reason == ESP_RST_WDT || reason == ESP_RST_BROWNOUT;
+  String problem;
+  if (!touchOK) problem = "Touch antwortet nicht";
+  if (crashed) problem = String("Letzter Neustart: ") + resetReasonText();
+  drawSplash("Taglichtwecker", problem.length() ? problem.c_str() : "Startet …");
+  if (problem.length()) delay(4000);
   
   // ======================================
   // RTC INITIALISIERUNG (auf gleichem I2C wie Touch!)
@@ -217,12 +173,7 @@ void setup() {
   if (savedSSID.length() > 0) {
     Serial.printf("Gespeichertes WLAN: %s\n", savedSSID.c_str());
     
-    // Zeige "Verbinde WiFi..." auf Display
-    gfx->fillScreen(TFT_BLACK);
-    gfx->setTextSize(2);
-    gfx->setTextColor(TFT_WHITE);
-    gfx->setCursor(120, 120);
-    gfx->print("Verbinde WiFi...");
+    drawSplash("Taglichtwecker", "Verbinde mit WLAN …");
     
     // Starte Verbindung
     WiFi.mode(WIFI_STA);
@@ -246,16 +197,12 @@ void setup() {
       Serial.println("\n✓ WiFi verbunden!");
       Serial.printf("IP: %s\n", WiFi.localIP().toString().c_str());
       
-      // Zeige "Zeit sync..." auf Display
-      gfx->fillRect(0, 120, SCREEN_WIDTH, 30, TFT_BLACK);
-      gfx->setCursor(130, 120);
-      gfx->print("Zeit sync...");
+      drawSplash("Taglichtwecker", "Stelle die Uhr …");
       
       // Zeit synchronisieren (mit Timeout!)
       syncTimeFromNTP();
       
       Serial.println("✓ Auto-Connect erfolgreich!");
-      delay(500);  // Kurz warten damit User es sieht
       
     } else {
       // FEHLER - aber Board läuft weiter!
@@ -326,7 +273,7 @@ void loop() {
   // Hauptfunktionen
   handleSideButtons();
   handleBacklight();
-  handleTouchInput(now);
+  handleTouchInput();
   autoSaveSettings();
   updateWiFiBackground();
   checkAlarmTrigger();

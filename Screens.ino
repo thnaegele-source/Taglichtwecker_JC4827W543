@@ -19,20 +19,23 @@ static const MenuTile menuTiles[] = {
   {"Aufwachlicht",  ICON_WB_TWILIGHT,    0xFF9F2E, SCREEN_SUNRISE},
   {"Abendlicht",    ICON_NIGHTS_STAY,    0x6E6CF0, SCREEN_ABENDLICHT},
   {"Einschlafen",   ICON_BEDTIME,        0xC0508A, SCREEN_SUNSET},
+  {"Wetter",        ICON_PARTLY_CLOUDY_DAY, 0x3AA0E8, SCREEN_WEATHER},
   {"Uhrzeit",       ICON_SCHEDULE,       0x4A5568, SCREEN_TIME},
   {"Datum",         ICON_CALENDAR_MONTH, 0xE5533D, SCREEN_DATE},
   {"Display",       ICON_BRIGHTNESS_6,   0x1FA2A8, SCREEN_DISPLAY},
   {"WLAN",          ICON_WIFI,           0x34A853, SCREEN_WIFI_LIST},
 };
 
+static const int MENU_COUNT = sizeof(menuTiles) / sizeof(menuTiles[0]);
+
 static UiRect menuTileRect(int i) {
-  return {(int16_t)(12 + (i % 4) * 116), (int16_t)(56 + (i / 4) * 106), 108, 100};
+  return {(int16_t)(10 + (i % 5) * 92), (int16_t)(56 + (i / 5) * 106), 92, 100};
 }
 
 void drawMenuScreen() {
   uiBegin(true);
   uiHeader("Einstellungen");
-  for (int i = 0; i < 8; i++) {
+  for (int i = 0; i < MENU_COUNT; i++) {
     UiRect r = menuTileRect(i);
     int16_t cx = r.x + r.w / 2;
     uiFill({(int16_t)(cx - 32), (int16_t)(r.y + 4), 64, 64}, 17, menuTiles[i].color, 255);
@@ -43,7 +46,7 @@ void drawMenuScreen() {
 }
 
 void handleMenuButtons(int x, int y) {
-  for (int i = 0; i < 8; i++) {
+  for (int i = 0; i < MENU_COUNT; i++) {
     if (!menuTileRect(i).contains(x, y)) continue;
     if (menuTiles[i].screen == SCREEN_WIFI_LIST) {
       currentScreen = SCREEN_WIFI_LIST;
@@ -359,7 +362,10 @@ void drawCurrentScreen() {
     case SCREEN_ABENDLICHT:    drawAbendlichtScreen(); break;
     case SCREEN_SUNSET:        drawSunsetScreen(); break;
     case SCREEN_WIFI_LIST:     drawWiFiListScreen(); break;
+    case SCREEN_WEATHER_SEARCH:
     case SCREEN_WIFI_KEYBOARD: drawWiFiKeyboardScreen(); break;
+    case SCREEN_WEATHER:       drawWeatherScreen(); break;
+    case SCREEN_WEATHER_PLACES: drawWeatherPlacesScreen(); break;
   }
 }
 
@@ -374,6 +380,8 @@ void goBack() {
     case SCREEN_MENU_LIST:     openScreen(SCREEN_MAIN); break;
     case SCREEN_WIFI_KEYBOARD:
     case SCREEN_WIFI_STATUS:   openScreen(SCREEN_WIFI_LIST); break;
+    case SCREEN_WEATHER_SEARCH: openScreen(SCREEN_WEATHER); break;
+    case SCREEN_WEATHER_PLACES: openScreen(SCREEN_WEATHER_SEARCH); break;
     default:                   openScreen(SCREEN_MENU_LIST); break;
   }
 }

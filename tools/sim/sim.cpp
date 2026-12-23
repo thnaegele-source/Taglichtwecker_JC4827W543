@@ -1,6 +1,7 @@
 // PC-Vorschau: übersetzt den echten Sketch, bedient ihn per Touch und speichert Bilder.
 #include "Global.h"
 #include "Ui.h"
+#include "Weather.h"
 #undef NDEBUG
 #include <cassert>
 
@@ -18,6 +19,32 @@ static const uint16_t *screen;
 void Arduino_Canvas::flush() { screen = buffer; simFrames++; }
 
 #include "build/sketch.inc"
+
+// Ersatz für WeatherHttp.cpp: antwortet wie Open-Meteo
+static int httpWait = 0, httpRequests = 0;
+static bool httpBroken = false;
+static String httpUrl;
+void httpStart(const String &url) { httpUrl = url; httpWait = 5; httpRequests++; }
+int httpPoll(String &body) {
+  if (httpWait-- > 0) return -1;
+  if (httpBroken) return 0;
+  if (strstr(httpUrl.c_str(), "geocoding")) {
+    body = strstr(httpUrl.c_str(), "name=Xyz") || strstr(httpUrl.c_str(), "Tuebingen") ? "{\"generationtime_ms\":0.2}" :
+      "{\"results\":[{\"id\":1,\"name\":\"Garmisch-Partenkirchen\",\"latitude\":47.49209,\"longitude\":11.09576,\"country_code\":\"DE\","
+      "\"postcodes\":[\"82467\"],\"country\":\"Deutschland\",\"admin1\":\"Bayern\"},{\"id\":2,\"name\":\"M\\u00fcnchen {Test}\",\"latitude\":48.13743,"
+      "\"longitude\":-1.57549,\"country\":\"Deutschland\"}],\"generationtime_ms\":0.5}";
+    return 1;
+  }
+  std::string j = "{\"hourly_units\":{\"time\":\"iso8601\",\"temperature_2m\":\"°C\"},\"hourly\":{\"time\":[\"2026-12-22T00:00\"],\"temperature_2m\":[";
+  static const int code[] = {0, 2, 63, 0, 71, 3, 95, 45, 0, 1, 2, 3};
+  for (int h = 0; h < 72; h++) j += (h ? "," : "") + (h == 7 ? std::string("null") : std::to_string(((h + 18) % 24) / 2.0 - 3.6));
+  j += "],\"weather_code\":[";
+  for (int h = 0; h < 72; h++) j += (h ? "," : "") + std::to_string(code[h / 6]);
+  j += "],\"precipitation_probability\":[";
+  for (int h = 0; h < 72; h++) j += (h ? "," : "") + std::to_string(h / 6 == 2 ? 80 : 5);
+  body = (j + "]}}").c_str();
+  return 1;
+}
 
 static void shot(const char *name) {
   std::string path = std::string("build/") + name + ".ppm";
@@ -48,7 +75,7 @@ int main() {
   int frames = simFrames; run(20000); assert(simFrames - frames <= 1);  // Kein Neuzeichnen ohne Änderung
 
   tap(455, 24); assert(currentScreen == SCREEN_MENU_LIST); shot("05_menue");
-  tap(66, 100); assert(currentScreen == SCREEN_ALARM);
+  tap(56, 100); assert(currentScreen == SCREEN_ALARM);
   int hour = alarmSettings.hour;
   tap(200, 136); assert(alarmSettings.hour == hour + 1);
   tap(46, 136); assert(alarmSettings.hour == hour);
@@ -61,15 +88,15 @@ int main() {
   alarmSettings.minute = 30; alarmSettings.hour = 6; drawAlarmScreen(); shot("06_wecker");
 
   tap(28, 26); assert(currentScreen == SCREEN_MENU_LIST);
-  tap(182, 100); assert(currentScreen == SCREEN_SUNRISE); tap(434, 136); assert(alarmSettings.maxBrightness == 85); shot("07_aufwachlicht");
+  tap(148, 100); assert(currentScreen == SCREEN_SUNRISE); tap(434, 136); assert(alarmSettings.maxBrightness == 85); shot("07_aufwachlicht");
   swipe(100, 220, 300, 220); assert(currentScreen == SCREEN_MENU_LIST);
-  tap(298, 100); assert(currentScreen == SCREEN_ABENDLICHT); tap(438, 26); assert(sunsetSettings.active); shot("08_abendlicht"); goBack();
-  tap(414, 100); assert(currentScreen == SCREEN_SUNSET); shot("09_einschlafen"); goBack();
-  tap(66, 206); assert(currentScreen == SCREEN_TIME);
+  tap(240, 100); assert(currentScreen == SCREEN_ABENDLICHT); tap(438, 26); assert(sunsetSettings.active); shot("08_abendlicht"); goBack();
+  tap(332, 100); assert(currentScreen == SCREEN_SUNSET); shot("09_einschlafen"); goBack();
+  tap(56, 206); assert(currentScreen == SCREEN_TIME);
   setCurrentTime(2026, 1, 31, 23, 10, 0); tap(200, 136); assert(getCurrentTime().hour() == 0 && getCurrentTime().day() == 31); shot("10_uhrzeit"); goBack();
-  tap(182, 206); assert(currentScreen == SCREEN_DATE);
+  tap(148, 206); assert(currentScreen == SCREEN_DATE);
   tap(276, 150); assert(getCurrentTime().month() == 2 && getCurrentTime().day() == 28); shot("11_datum"); goBack();
-  tap(298, 206); assert(currentScreen == SCREEN_DISPLAY);
+  tap(240, 206); assert(currentScreen == SCREEN_DISPLAY);
   setCurrentTime(2026, 2, 28, 12, 0, 0); drawDisplayScreen(); shot("12_display_bild");
   tap(280, 237); assert(displaySettings.saturation == 140);
   press(280, 237, 3000); assert(displaySettings.saturation == 200); shot("12_display_farbe_max");
@@ -81,7 +108,7 @@ int main() {
   tap(295, 26);
   tap(290, 86); assert(displaySettings.darkHour == 23); tap(440, 228); assert(displaySettings.brightDurationIndex == 3); shot("12_display"); goBack();
 
-  tap(414, 206); assert(currentScreen == SCREEN_WIFI_LIST); shot("13_wlan");
+  tap(332, 206); assert(currentScreen == SCREEN_WIFI_LIST); shot("13_wlan");
   swipe(240, 220, 240, 100); assert(wifiScrollOffset == 3); shot("14_wlan_unten"); swipe(240, 100, 240, 220); assert(wifiScrollOffset == 0);
   tap(200, 78); assert(currentScreen == SCREEN_WIFI_KEYBOARD); shot("15_tastatur");
   tap(28, 78 + 108); assert(keyboardShiftActive); tap(28, 78);  // Shift, q
@@ -99,5 +126,36 @@ int main() {
   tap(80, 230); assert(!sunriseRunning && !lightOn); shot("22_licht_aus");
   tap(400, 230); assert(sunsetRunning); shot("23_schlafen");
   tap(240, 230); assert(currentScreen == SCREEN_ALARM);
+
+  // Wetter: Ort suchen, anzeigen, Fehlerfälle
+  goBack(); tap(424, 100); assert(currentScreen == SCREEN_WEATHER); shot("24_wetter_ohne_ort");
+  setCurrentTime(2026, 12, 22, 13, 5, 0); int before = httpRequests; run(2000); assert(httpRequests == before);  // Ohne Ort kein Abruf
+  tap(240, 150); assert(currentScreen == SCREEN_WEATHER_SEARCH);
+  tap(400, 240); assert(currentScreen == SCREEN_WEATHER_SEARCH);  // Zu kurz
+  placeQuery = "Xyz"; tap(400, 240); run(200); assert(weatherSearch == SEARCH_DONE && weatherResultCount == 0); shot("25_ort_unbekannt");
+  weatherSearchPlace("Tuebingen"); before = httpRequests; run(300);
+  assert(httpRequests == before + 2 && strstr(httpUrl.c_str(), "name=Tubingen") && weatherResultCount == 2);
+  goBack(); placeQuery = ""; keyboardShiftActive = true; tap(222, 132); tap(28, 132); assert(placeQuery == String("Ga")); tap(170, 78); shot("26_ortssuche");
+  tap(400, 240); assert(currentScreen == SCREEN_WEATHER_PLACES && weatherSearch == SEARCH_RUNNING); run(200);
+  assert(weatherResultCount == 2 && weatherResults[1].name == String("München {Test}") && weatherResults[1].lon == String("-1.58")); shot("27_orte");
+  tap(200, 78); assert(currentScreen == SCREEN_WEATHER && weatherPlace.lat == String("47.49")); run(200); shot("28_wetter");
+  WeatherPart w[4]; assert(weatherToday(getCurrentTime(), w));
+  assert(w[0].kind == WEATHER_PARTLY && w[0].past && w[0].temp == -1 && w[1].kind == WEATHER_RAIN && w[1].rain == 80 && !w[1].past);
+  assert(w[2].kind == WEATHER_CLEAR && w[3].kind == WEATHER_SNOW && w[3].temp == 5 && !w[3].past);
+  goBack(); goBack(); run(50); shot("29_haupt_wetter");
+  tap(240, 160); assert(currentScreen == SCREEN_WEATHER); tap(430, 236); assert(!displaySettings.weatherOnMain); goBack(); goBack();
+  tap(240, 160); assert(currentScreen == SCREEN_MAIN); displaySettings.weatherOnMain = true;
+  before = httpRequests; run(3500000); assert(httpRequests == before); run(200000); assert(httpRequests == before + 1);  // Stündlich
+  httpBroken = true; run(3700000); assert(weatherFailed && weatherToday(getCurrentTime(), w)); before = httpRequests; run(310000); assert(httpRequests == before + 1);
+  httpBroken = false; run(310000); assert(!weatherFailed);
+  setCurrentTime(2026, 12, 23, 23, 0, 0); assert(weatherToday(getCurrentTime(), w) && w[0].kind == WEATHER_CLOUDY && w[1].kind == WEATHER_THUNDER && w[1].past);
+  setCurrentTime(2026, 12, 24, 1, 0, 0); assert(!weatherToday(getCurrentTime(), w));  // Folgenacht nicht mehr abgedeckt
+
+  // Mondphasen gegen bekannte Termine (UTC)
+  auto near = [](DateTime t, float want) { float d = fabsf(moonPhase(t) - want); return min(d, 360 - d) < 1.5f; };
+  assert(near(DateTime(2026, 12, 24, 1, 28, 0), 180) && near(DateTime(2026, 8, 12, 17, 37, 0), 0));
+  assert(near(DateTime(2026, 8, 28, 4, 18, 0), 180) && near(DateTime(2027, 8, 2, 10, 5, 0), 0) && near(DateTime(2024, 4, 8, 18, 21, 0), 0));
+  static const int days[] = {9, 12, 16, 20, 24, 28, 31};
+  for (int d : days) { setCurrentTime(2026, 12, d, 23, 0, 0); drawMainScreen(); shot((std::string("30_mond_") + (d < 10 ? "0" : "") + std::to_string(d)).c_str()); }
   puts("Alle Bedienschritte OK");
 }

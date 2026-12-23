@@ -72,6 +72,9 @@
 #define SCREEN_WIFI_LIST  10
 #define SCREEN_WIFI_KEYBOARD 11
 #define SCREEN_WIFI_STATUS 12
+#define SCREEN_WEATHER 13
+#define SCREEN_WEATHER_SEARCH 14
+#define SCREEN_WEATHER_PLACES 15
 
 // ======================================
 // OBJEKTE
@@ -162,6 +165,7 @@ struct DisplaySettings {
   int brightness;   // Hintergrundbeleuchtung in %
   int saturation;   // Farbsättigung in % (0 = schwarzweiß, 100 = unverändert)
   int contrast;     // Kontrast des Hintergrundfotos in %
+  bool weatherOnMain;
 };
 
 extern AlarmSettings alarmSettings;
@@ -227,6 +231,15 @@ void handleWiFiKeyboardButtons(int x, int y);
 void scanWiFiNetworks();
 void connectToWiFi();
 bool syncTimeFromNTP();
+
+// Wetter
+extern String placeQuery;
+void drawWeatherScreen();
+void drawWeatherPlacesScreen();
+void handleWeatherButtons(int x, int y);
+void handleWeatherPlacesButtons(int x, int y);
+void updateWeather();
+
 void updateWiFiBackground();
 uint32_t germanTimeFromUtc(uint32_t utc);
 

@@ -1,5 +1,6 @@
 #pragma once
 #include <Arduino.h>
+#include <RTClib.h>
 #include "UiIcons.h"
 
 // ======================================
@@ -63,14 +64,16 @@ void uiTabs(const char *left, const char *right, int active);  // Zwei Reiter st
 int uiTabHit(int x, int y);                       // -1, 0 oder 1
 extern const UiRect uiBackButton;                 // Trefferfläche des Zurück-Pfeils
 extern const UiRect uiHeaderAction;               // Trefferfläche rechts oben (Schalter/Symbol)
-void uiSwitch(bool on, uint32_t color);           // Schalter rechts oben
+void uiSwitch(bool on, uint32_t color, int y = 10, int x = 408);  // Schalter, normalerweise rechts oben
+void uiMessage(const char *title, UiIcon icon, uint32_t color, const char *line1, const char *line2);
 void uiStepper(UiRect card, const char *label, const char *value, const char *unit, int percent = -1);
 int uiStepperHit(UiRect card, int x, int y);      // -1, 0 oder +1
 
 // Hintergrundfoto (Panorama.cpp)
 bool panoramaInit();
 // Rechnet das Foto auf die Tageszeit um. sunrise: Fortschritt 0-100 oder -1.
-void panoramaUpdate(int minuteOfDay, int sunrise);
+void panoramaUpdate(int minuteOfDay, int sunrise, float moon);
+float moonPhase(const DateTime &t);  // 0 = Neumond, 90 = zunehmender Halbmond, 180 = Vollmond, 270 = abnehmend
 extern uint16_t *panoramaSharp;   // Hauptscreen
 extern uint16_t *panoramaSoft;    // Weichgezeichnet (Milchglas)
 extern uint16_t *panoramaMenu;    // Weichgezeichnet und abgedunkelt

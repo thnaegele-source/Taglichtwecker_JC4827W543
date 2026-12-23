@@ -6,7 +6,7 @@ mkdir -p build
 R=../..
 { for f in $R/Taglichtwecker_JC4827W543.ino $(ls $R/*.ino | grep -v Taglichtwecker_JC); do cat "$f"; echo; done; } > build/sketch.inc
 ${PYTHON:-python3} -c "from PIL import Image; open('build/panorama.rgb','wb').write(Image.open('../panorama_480x272.png').convert('RGB').tobytes())"
-for f in sim.cpp $R/Ui.cpp $R/Panorama.cpp $R/Globals.cpp; do
+for f in sim.cpp $R/Ui.cpp $R/Panorama.cpp $R/Weather.cpp $R/Globals.cpp; do
   g++ -std=c++17 -O1 -g -fsanitize=address,undefined -Wall -Wno-unused-function -Wno-format-truncation -Imock -I$R -I. -c "$f" -o "build/$(basename "$f").o" &
 done
 wait

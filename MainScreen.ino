@@ -1,5 +1,9 @@
 #include "Global.h"
 #include "Ui.h"
+#include "Weather.h"
+
+static void drawWeatherStrip(const DateTime &now);
+static bool weatherStripHit(int x, int y);
 
 // ======================================
 // HAUPTBILDSCHIRM
@@ -62,6 +66,8 @@ void drawMainScreen() {
   uiText(fontClock, 241, 123, text, 0x000000, UI_CENTER, 45);
   uiText(fontClock, 240, 122, text, UI_TEXT, UI_CENTER);
 
+  drawWeatherStrip(n);
+
   // Karten
   bool light = lightOn || sunriseRunning;
   drawMainCard(cardLight, ICON_LIGHTBULB, "Licht",
@@ -87,7 +93,7 @@ void updateMainScreenTime(DateTime now) {
   static uint32_t lastState = 0xFFFFFFFF;
   static unsigned long lastSunriseDraw = 0;
 
-  uint32_t state = now.hour() * 60 + now.minute();
+  uint32_t state = weatherVersion << 11 | (now.hour() * 60 + now.minute());
   state = state << 6 | lightOn << 5 | sunriseRunning << 4 | sunsetRunning << 3 | wifiConnected << 2 |
           alarmSettings.active << 1 | sunsetSettings.active;
 
@@ -101,6 +107,10 @@ void updateMainScreenTime(DateTime now) {
 void handleMainButtons(int x, int y) {
   if (cornerMenu.contains(x, y)) {
     openScreen(SCREEN_MENU_LIST);
+    return;
+  }
+  if (weatherStripHit(x, y)) {
+    openScreen(SCREEN_WEATHER);
     return;
   }
   if (cardAlarm.contains(x, y)) {

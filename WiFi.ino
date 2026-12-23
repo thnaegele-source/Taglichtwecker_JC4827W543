@@ -1,5 +1,6 @@
 #include "Global.h"
 #include "Ui.h"
+#include "Weather.h"
 #include <functional>
 
 // ======================================
@@ -10,19 +11,9 @@ static const UiRect wifiRescanButton = uiHeaderAction;
 
 static UiRect wifiRow(int i) { return {12, (int16_t)(54 + i * 54), 456, 49}; }
 
-static void drawMessage(const char *title, UiIcon icon, uint32_t color, const char *line1, const char *line2) {
-  uiBegin(true);
-  uiHeader(title);
-  uiGlass({60, 66, 360, 170}, 24);
-  uiIcon(iconLarge, 240, 112, icon, color);
-  uiText(fontTitle, 240, 170, line1, UI_TEXT, UI_CENTER);
-  uiText(fontBody, 240, 202, line2, UI_MUTED, UI_CENTER);
-  uiEnd();
-}
-
 void scanWiFiNetworks() {
   Serial.println("=== WiFi Scan gestartet ===");
-  drawMessage("WLAN", ICON_WIFI, UI_BLUE, "Suche Netzwerke …", "");
+  uiMessage("WLAN", ICON_WIFI, UI_BLUE, "Suche Netzwerke …", "");
 
   // Laufenden Verbindungsversuch abbrechen, sonst schlägt der Scan fehl
   if (WiFi.status() != WL_CONNECTED) {
@@ -44,7 +35,7 @@ void scrollWiFiList(int rows) {
 
 void drawWiFiListScreen() {
   if (wifiScanResults == 0) {
-    drawMessage("WLAN", ICON_WIFI_OFF, UI_MUTED, "Keine Netzwerke gefunden", "Oben rechts neu suchen");
+    uiMessage("WLAN", ICON_WIFI_OFF, UI_MUTED, "Keine Netzwerke gefunden", "Oben rechts neu suchen");
     return;
   }
 
@@ -106,6 +97,7 @@ void handleWiFiListButtons(int x, int y) {
 // ======================================
 // TASTATUR
 // ======================================
+// Auch für die Ortssuche des Wetters (SCREEN_WEATHER_SEARCH).
 // Sondertasten: \1 Umschalten, \2 Löschen, \3 Seite wechseln, \4 Verbinden, \5 #+=
 static const char *keyRows[3][4] = {
   {"qwertyuiop", "asdfghjkl", "\1zxcvbnm\2", "\3@ .\4"},
@@ -141,21 +133,27 @@ static bool forEachKey(const std::function<bool(UiRect, char)> &visit) {
   return false;
 }
 
+static bool searchingPlace() { return currentScreen == SCREEN_WEATHER_SEARCH; }
+static String &keyboardText() { return searchingPlace() ? placeQuery : wifiPassword; }
+static unsigned keyboardMinimum() { return searchingPlace() ? 3 : 8; }  // WPA verlangt mindestens 8 Zeichen
+
 static void drawKeyboard(char pressed) {
+  const String &input = keyboardText();
+  bool visible = passwordVisible || searchingPlace();
   uiBegin(true);
   uiGlass({10, 7, 38, 38}, 19);
   uiIcon(iconSmall, 28, 26, ICON_ARROW_BACK_IOS_NEW);
 
   // Eingabefeld: letztes Zeichen sichtbar, davor Punkte
   uiGlass(passwordField, 19);
-  int length = wifiPassword.length();
+  int length = input.length();
   if (length == 0) {
-    String hint = "Passwort für " + wifiSSID;
+    String hint = searchingPlace() ? String("Ort oder Postleitzahl") : "Passwort für " + wifiSSID;
     uiTextFit(fontBody, 76, 32, 330, hint.c_str(), UI_MUTED);
   } else {
     String shown;
     for (int i = 0; i < length; i++) {
-      if (passwordVisible || i == length - 1) shown += wifiPassword.charAt(i);
+      if (visible || i == length - 1) shown += input.charAt(i);
       else shown += "•";
     }
     // Rechtsbündig, wenn der Text nicht mehr passt: von links kürzen
@@ -167,12 +165,12 @@ static void drawKeyboard(char pressed) {
     uiText(fontBody, 76, 32, text);
     uiFill({(int16_t)(78 + uiTextWidth(fontBody, text)), 16, 2, 20}, 1, UI_BLUE, 255);
   }
-  uiIcon(iconSmall, 451, 26, passwordVisible ? ICON_VISIBILITY_OFF : ICON_VISIBILITY);
+  if (!searchingPlace()) uiIcon(iconSmall, 451, 26, passwordVisible ? ICON_VISIBILITY_OFF : ICON_VISIBILITY);
 
   forEachKey([&](UiRect r, char key) -> bool {
     int cx = r.x + r.w / 2, cy = r.y + r.h / 2;
     bool special = key <= '\5';
-    bool ready = key == '\4' && length >= 8;
+    bool ready = key == '\4' && length >= (int)keyboardMinimum();
     bool lit = key == pressed || (key == '\1' && keyboardShiftActive);
     uiFill(r, 9, ready ? UI_BLUE : 0xFFFFFF, ready ? 255 : lit ? 200 : special ? 35 : 65);
     uint32_t color = lit ? 0x101828 : UI_TEXT;
@@ -180,7 +178,7 @@ static void drawKeyboard(char pressed) {
       case '\1': uiIcon(iconSmall, cx, cy, ICON_SHIFT, color); break;
       case '\2': uiIcon(iconSmall, cx, cy, ICON_BACKSPACE, color); break;
       case '\3': uiText(fontBody, cx, cy + 6, keyboardPage ? "ABC" : "123", color, UI_CENTER); break;
-      case '\4': uiText(fontBody, cx, cy + 6, "Verbinden", ready ? UI_TEXT : UI_MUTED, UI_CENTER); break;
+      case '\4': uiText(fontBody, cx, cy + 6, searchingPlace() ? "Suchen" : "Verbinden", ready ? UI_TEXT : UI_MUTED, UI_CENTER); break;
       case '\5': uiText(fontBody, cx, cy + 6, keyboardPage == 1 ? "#+=" : "123", color, UI_CENTER); break;
       case ' ':  uiIcon(iconSmall, cx, cy, ICON_SPACE_BAR, color); break;
       default: {
@@ -198,7 +196,9 @@ void drawWiFiKeyboardScreen() {
 }
 
 void handleWiFiKeyboardButtons(int x, int y) {
+  String &input = keyboardText();
   if (eyeButton.contains(x, y)) {
+    if (searchingPlace()) return;
     passwordVisible = !passwordVisible;
     drawKeyboard(0);
     return;
@@ -216,17 +216,23 @@ void handleWiFiKeyboardButtons(int x, int y) {
     case 0: return;
     case '\1': keyboardShiftActive = !keyboardShiftActive; break;
     case '\2':
-      if (wifiPassword.length()) wifiPassword.remove(wifiPassword.length() - 1);
+      if (input.length()) input.remove(input.length() - 1);
       break;
     case '\3': keyboardPage = keyboardPage ? 0 : 1; break;
     case '\5': keyboardPage = keyboardPage == 1 ? 2 : 1; break;
     case '\4':
-      if (wifiPassword.length() >= 8) connectToWiFi();  // WPA verlangt mindestens 8 Zeichen
+      if (input.length() < keyboardMinimum()) return;
+      if (searchingPlace()) {
+        weatherSearchPlace(input);
+        openScreen(SCREEN_WEATHER_PLACES);
+      } else {
+        connectToWiFi();
+      }
       return;
     default:
-      if (wifiPassword.length() >= 63) return;
+      if (input.length() >= 63) return;
       drawKeyboard(key);  // Taste kurz aufleuchten lassen
-      wifiPassword += (keyboardShiftActive && keyboardPage == 0) ? (char)toupper(key) : key;
+      input += (keyboardShiftActive && keyboardPage == 0) ? (char)toupper(key) : key;
       keyboardShiftActive = false;
       delay(40);
   }
@@ -237,7 +243,7 @@ void handleWiFiKeyboardButtons(int x, int y) {
 // VERBINDEN
 // ======================================
 static void drawWiFiStatus(UiIcon icon, uint32_t color, const char *message) {
-  drawMessage("WLAN", icon, color, message, wifiSSID.c_str());
+  uiMessage("WLAN", icon, color, message, wifiSSID.c_str());
 }
 
 void connectToWiFi() {

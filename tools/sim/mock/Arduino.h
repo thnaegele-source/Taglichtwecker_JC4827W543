@@ -29,6 +29,7 @@ extern int simBacklight;
 inline void ledcSetup(int, int, int) {}
 inline void ledcAttachPin(int, int) {}
 inline void ledcWrite(int, int duty) { simBacklight = duty; }
+#define DEG_TO_RAD 0.017453292519943295
 inline int digitalRead(int) { return HIGH; }
 inline bool psramFound() { return true; }
 inline void *ps_malloc(size_t n) { return malloc(n); }

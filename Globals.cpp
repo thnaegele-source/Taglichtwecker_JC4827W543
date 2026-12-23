@@ -74,6 +74,7 @@ bool wifiConnected = false;
 bool keyboardShiftActive = false;
 int keyboardPage = 0;
 bool passwordVisible = false;
+String placeQuery = "";   // Eingabe der Ortssuche (Wetter)
 
 int savedBrightness = 60;
 bool isDimming = false;

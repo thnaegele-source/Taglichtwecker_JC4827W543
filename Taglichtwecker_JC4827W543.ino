@@ -1,5 +1,6 @@
 #include "Global.h"
 #include "Ui.h"
+#include "Weather.h"
 
 // Grund des letzten Neustarts als Klartext (Diagnose)
 const char *resetReasonText() {
@@ -35,6 +36,7 @@ void setup() {
   displaySettings.brightness = 100;
   displaySettings.saturation = 130;
   displaySettings.contrast = 110;
+  displaySettings.weatherOnMain = true;
   initBacklight();
   
   if (!gfx->begin()) {
@@ -161,6 +163,7 @@ void setup() {
   loadSettings();
   setBacklight(true);
   loadNightlightSettings();
+  weatherLoadPlace();
   
   // ======================================
   // WIFI AUTO-CONNECT (SICHER)
@@ -279,6 +282,7 @@ void loop() {
   handleTouchInput();
   autoSaveSettings();
   updateWiFiBackground();
+  updateWeather();
   checkAlarmTrigger();
   checkSunsetTrigger();
   

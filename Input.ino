@@ -33,7 +33,10 @@ static void handleTap(int x, int y) {
     case SCREEN_DATE:          handleDateButtons(x, y); break;
     case SCREEN_DISPLAY:       handleDisplayButtons(x, y); break;
     case SCREEN_WIFI_LIST:     handleWiFiListButtons(x, y); break;
+    case SCREEN_WEATHER_SEARCH:
     case SCREEN_WIFI_KEYBOARD: handleWiFiKeyboardButtons(x, y); break;
+    case SCREEN_WEATHER:       handleWeatherButtons(x, y); break;
+    case SCREEN_WEATHER_PLACES: handleWeatherPlacesButtons(x, y); break;
   }
 }
 

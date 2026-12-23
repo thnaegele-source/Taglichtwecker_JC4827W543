@@ -28,7 +28,7 @@ void uiBegin(bool menuBackground) {
     unsigned long elapsed = millis() - screenSunriseStartTime;
     sunrise = elapsed >= total ? 100 : (int)(elapsed / (total / 100));
   }
-  panoramaUpdate(n.hour() * 60 + n.minute(), sunrise);
+  panoramaUpdate(n.hour() * 60 + n.minute(), sunrise, moonPhase(n));
   memcpy(fb, menuBackground ? panoramaMenu : panoramaSharp, UI_WIDTH * UI_HEIGHT * 2);
 }
 
@@ -213,9 +213,20 @@ int uiTabHit(int x, int y) {
   return tabRects[0].contains(x, 10) ? 0 : tabRects[1].contains(x, 10) ? 1 : -1;
 }
 
-void uiSwitch(bool on, uint32_t color) {
-  uiFill({408, 10, 58, 32}, 16, on ? color : 0x8A93A3, on ? 255 : 130);
-  uiFill({(int16_t)(on ? 436 : 410), 12, 28, 28}, 14, 0xFFFFFF, 255);
+// Bildschirm mit großem Symbol und zwei Zeilen
+void uiMessage(const char *title, UiIcon icon, uint32_t color, const char *line1, const char *line2) {
+  uiBegin(true);
+  uiHeader(title);
+  uiGlass({60, 66, 360, 170}, 24);
+  uiIcon(iconLarge, 240, 112, icon, color);
+  uiText(fontTitle, 240, 170, line1, UI_TEXT, UI_CENTER);
+  uiText(fontBody, 240, 202, line2, UI_MUTED, UI_CENTER);
+  uiEnd();
+}
+
+void uiSwitch(bool on, uint32_t color, int y, int x) {
+  uiFill({(int16_t)x, (int16_t)y, 58, 32}, 16, on ? color : 0x8A93A3, on ? 255 : 130);
+  uiFill({(int16_t)(x + (on ? 28 : 2)), (int16_t)(y + 2), 28, 28}, 14, 0xFFFFFF, 255);
 }
 
 static const int STEP_RADIUS = 24;

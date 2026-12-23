@@ -102,7 +102,7 @@ static void addLight(int x, int y, int r, int g, int b, int alpha) {
   *p = color565(pr + (r - pr) * alpha / 255, pg + (g - pg) * alpha / 255, pb + (b - pb) * alpha / 255);
 }
 
-static void drawNightSky(int strength) {
+static void drawNightSky(int strength, float moon) {
   uint32_t seed = 12345;  // Fester Startwert: Sterne bleiben an ihrem Platz
   auto rnd = [&seed](int n) {
     seed = seed * 1103515245UL + 12345UL;
@@ -118,30 +118,57 @@ static void drawNightSky(int strength) {
       addLight(x, y + 1, 200, 215, 255, a / 3);
     }
   }
-  // Mondsichel mit leichtem Schein
-  const float mx = 58, my = 56, radius = 13;
-  for (int y = my - 40; y <= my + 40; y++) {
-    for (int x = mx - 40; x <= mx + 40; x++) {
-      float d = sqrtf((x - mx) * (x - mx) + (y - my) * (y - my));
-      float shadow = sqrtf((x - mx - 7) * (x - mx - 7) + (y - my + 4) * (y - my + 4));
-      float c = constrain(radius - d + 0.5f, 0.0f, 1.0f) * constrain(shadow - radius + 1.0f, 0.0f, 1.0f);
-      float glow = d < 40 ? (1 - d / 40) * (1 - d / 40) * 0.22f : 0;
-      addLight(x, y, 250, 246, 226, (int)(max(c, glow) * strength));
+  // Mond in der aktuellen Phase: Licht-Schatten-Grenze ist eine halbe Ellipse
+  static const int8_t maria[][3] = {{-5, -5, 5}, {3, -6, 4}, {-6, 3, 4}, {5, 1, 3}, {1, 6, 3}};  // Dunkle Flecken: x, y, Radius
+  const float mx = 58, my = 58, radius = 15;
+  float edge = cosf(moon * DEG_TO_RAD), side = moon < 180 ? 1 : -1;  // Zunehmend: rechts hell (Nordhalbkugel)
+  float light = (1 - edge) / 2;
+  for (int y = my - 44; y <= my + 44; y++) {
+    for (int x = mx - 44; x <= mx + 44; x++) {
+      float dx = x - mx, dy = y - my, d = sqrtf(dx * dx + dy * dy);
+      float disc = constrain(radius - d + 0.5f, 0.0f, 1.0f);
+      if (d < 44) addLight(x, y, 250, 246, 226, (int)((1 - d / 44) * (1 - d / 44) * 0.28f * light * strength));
+      if (disc <= 0) continue;
+      addLight(x, y, 34, 42, 68, (int)(disc * 235 * strength / 255));  // Dunkle Seite, verdeckt Sterne
+      float half = sqrtf(max(0.0f, radius * radius - dy * dy));
+      float lit = constrain(side * dx - half * edge + 0.5f, 0.0f, 1.0f) * disc;
+      float shade = 1;
+      for (auto &m : maria) {
+        float md = sqrtf((dx - m[0]) * (dx - m[0]) + (dy - m[1]) * (dy - m[1]));
+        shade -= 0.16f * constrain((m[2] - md) / 2 + 0.5f, 0.0f, 1.0f);
+      }
+      addLight(x, y, 250 * shade, 246 * shade, 228 * shade, (int)(lit * strength));
     }
   }
 }
 
 // ======================================
+// MONDPHASE
+// ======================================
+// Winkelabstand Mond-Sonne mit den größten Bahnstörungen (Meeus), auf etwa 1 Grad genau
+float moonPhase(const DateTime &t) {
+  double c = (t.unixtime() / 86400.0 - 10957.5) / 36525.0;  // Jahrhunderte seit 01.01.2000 12:00
+  double d = 297.8502 + 445267.1115 * c;                    // Mittlerer Abstand
+  double sun = (357.5291 + 35999.0503 * c) * DEG_TO_RAD;
+  double moon = (134.9634 + 477198.8676 * c) * DEG_TO_RAD;
+  double r = d * DEG_TO_RAD;
+  d += 6.289 * sin(moon) - 2.100 * sin(sun) + 1.274 * sin(2 * r - moon) + 0.658 * sin(2 * r) + 0.214 * sin(2 * moon);
+  d = fmod(d, 360.0);
+  return d < 0 ? d + 360 : d;
+}
+
+// ======================================
 // BILD FÜR DIE TAGESZEIT BERECHNEN
 // ======================================
-void panoramaUpdate(int minuteOfDay, int sunrise) {
+void panoramaUpdate(int minuteOfDay, int sunrise, float moon) {
   static int lastMinute = -1;
   // Beim Wecken läuft das Bild von Nacht zu Tag, unabhängig von der Uhrzeit
   int minute = sunrise >= 0 ? 330 + sunrise * 180 / 100 : minuteOfDay;
   minute = constrain(minute, 0, 1439);
   static int lastSaturation = -1, lastContrast = -1;
+  static float lastMoon = -100;  // Höchstens alle paar Stunden neu, der Mond ändert sich langsam
   int saturation = displaySettings.saturation, contrast = displaySettings.contrast;
-  bool sameTone = saturation == lastSaturation && contrast == lastContrast;
+  bool sameTone = saturation == lastSaturation && contrast == lastContrast && fabsf(moon - lastMoon) < 3;
   if (minute == lastMinute && sameTone) return;
 
   Light l = lightAt(minute);
@@ -155,6 +182,7 @@ void panoramaUpdate(int minuteOfDay, int sunrise) {
   last = l;
   lastSaturation = saturation;
   lastContrast = contrast;
+  lastMoon = moon;
   lastMinute = minute;
 
   const int B = 16;  // Kachelgröße für die Weichzeichnung
@@ -188,7 +216,7 @@ void panoramaUpdate(int minuteOfDay, int sunrise) {
       dst[x] = dither(v[0], v[1], v[2], x, y);
     }
   }
-  if (l.stars) drawNightSky(l.stars);
+  if (l.stars) drawNightSky(l.stars, moon);
 
   // Weiches Bild: Kachelmittelwerte glätten und weich hochrechnen
   for (int y = 0; y < SH + 2; y++) {

@@ -17,5 +17,5 @@ mit WS2812-LED-Streifen.
 
 - Schrift [Inter](https://rsms.me/inter/), SIL Open Font License 1.1 (`tools/OFL-Inter.txt`)
 - Symbole [Material Symbols](https://fonts.google.com/icons), Apache License 2.0
-- Hintergrundfoto [Canazei Granite Ridges](https://unsplash.com/photos/yrwpJwDNSHE) (Dolomiten) von Benjamin Voros, CC0
+- Hintergrundfoto (Torres del Paine): eigenes Foto des Projektinhabers
 - Wetterdaten zur Laufzeit von [Open-Meteo](https://open-meteo.com/), CC BY 4.0, kostenlos für nicht kommerzielle Nutzung

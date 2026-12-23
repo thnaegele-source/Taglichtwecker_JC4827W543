@@ -89,11 +89,12 @@ def photo(path, cx, cy, zoom, quality, source):
     x, y = (w - cw) * cx, (h - ch) * cy
     im = im.resize((480, 272), Image.LANCZOS, box=(x, y, x + cw, y + ch))
     im = im.filter(ImageFilter.UnsharpMask(1, 40, 2))
-    # Horizontlinie je Spalte: erste deutliche Kante von oben (für Sterne)
-    g = np.asarray(im.convert("L").filter(ImageFilter.GaussianBlur(2))).astype(int)
-    d = np.abs(np.diff(g, axis=0))
-    sky = [int(next((i for i in range(6, 200) if d[i, c] > 7), 200)) for c in range(480)]
-    sky = [max(0, min(sky[max(0, c - 4):c + 5]) - 4) for c in range(480)]
+    # Horizontlinie je Spalte (für Sterne): Himmel ist blau, Wolken sind hell und nicht gelblich
+    p = np.asarray(im.filter(ImageFilter.GaussianBlur(1))).astype(int)
+    blue = p[..., 2] - p[..., 0]
+    is_sky = (blue > 25) | ((p.mean(axis=2) > 120) & (blue > 4))
+    sky = [int(next((y for y in range(150) if not is_sky[y:y + 3, c].any()), 150)) for c in range(480)]
+    sky = [max(0, min(sky[max(0, c - 2):c + 3]) - 2) for c in range(480)]
     buf = io.BytesIO()
     im.save(buf, "JPEG", quality=quality, progressive=False, optimize=False, subsampling=0)
     data = buf.getvalue()

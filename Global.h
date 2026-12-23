@@ -159,6 +159,9 @@ struct DisplaySettings {
   int brightDurationIndex;
   int alwaysOnHour;
   int alwaysOnMinute;
+  int brightness;   // Hintergrundbeleuchtung in %
+  int saturation;   // Farbsättigung in % (0 = schwarzweiß, 100 = unverändert)
+  int contrast;     // Kontrast des Hintergrundfotos in %
 };
 
 extern AlarmSettings alarmSettings;
@@ -233,6 +236,8 @@ void handleSensor(bool currState, bool wasPressed, bool &stripOn, int startLED, 
                   unsigned long &firstReleaseTime, int &pressLoops, bool &isDimming, 
                   int &dimDirection, unsigned long &lastDimUpdate, int &clickCount, int pin);
 void setNightlight(int startLED, int endLED, int darkZone, int fadeZone, int brightness);
+void initBacklight();
+void setBacklight(bool on);
 void handleBacklight();
 void checkAlarmTrigger();
 void checkSunsetTrigger();

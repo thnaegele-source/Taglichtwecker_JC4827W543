@@ -32,8 +32,10 @@ void setup() {
   // ======================================
   // DISPLAY INITIALISIERUNG
   // ======================================
-  pinMode(TFT_BL, OUTPUT);
-  digitalWrite(TFT_BL, HIGH);
+  displaySettings.brightness = 100;
+  displaySettings.saturation = 130;
+  displaySettings.contrast = 110;
+  initBacklight();
   
   if (!gfx->begin()) {
     while(1) delay(100);
@@ -157,6 +159,7 @@ void setup() {
   
   // Gespeicherte Werte überschreiben die Standardwerte von oben
   loadSettings();
+  setBacklight(true);
   loadNightlightSettings();
   
   // ======================================

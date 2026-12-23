@@ -26,6 +26,9 @@
 >   Aufgaben 4, 5, 6 und 8 aus Abschnitt 6 sind damit umgesetzt.
 > - `Screens.ino`: Menü und Einstellungen, Zeichnen und Bedienen je Bildschirm zusammen (gleiche `UiRect`).
 >   `Input.ino` erkennt nur noch Tippen, Halten und Wischen. LED-Verläufe in `Animations.ino`.
+> - Display-Einstellungen, Reiter „Bild": Helligkeit (PWM auf `TFT_BL`, `setBacklight()`), Farbe (Sättigung für Foto und
+>   Bedienelemente) und Kontrast (nur Foto). `TFT_BL` nicht mehr per `digitalWrite` schalten.
+> - Neues Hintergrundfoto: `tools/build_assets.py --photo … --crop … --zoom …`; die Horizontlinie wird nur bei blauem Himmel erkannt.
 > - Vorschau ohne Board: `tools/sim/run.sh` übersetzt den Sketch am PC, klickt sich durch und speichert Bilder.
 > - `UiFonts.h`, `UiIcons.h`, `Panorama.h` erzeugt `tools/build_assets.py`; nicht von Hand ändern.
 

@@ -54,13 +54,13 @@ void drawMainScreen() {
 
   // Datum und Uhrzeit mit weichem Schatten
   snprintf(text, sizeof(text), "%s, %d. %s", weekdayLong[n.dayOfTheWeek()], n.day(), monthLong[n.month() - 1]);
-  uiText(fontTitle, 241, 57, text, 0x000000, UI_CENTER, 90);
-  uiText(fontTitle, 240, 56, text, UI_TEXT, UI_CENTER);
+  uiText(fontTitle, 241, 32, text, 0x000000, UI_CENTER, 90);
+  uiText(fontTitle, 240, 31, text, UI_TEXT, UI_CENTER);
 
   snprintf(text, sizeof(text), "%02d:%02d", n.hour(), n.minute());
-  uiText(fontClock, 242, 152, text, 0x000000, UI_CENTER, 45);
-  uiText(fontClock, 241, 151, text, 0x000000, UI_CENTER, 45);
-  uiText(fontClock, 240, 150, text, UI_TEXT, UI_CENTER);
+  uiText(fontClock, 242, 124, text, 0x000000, UI_CENTER, 45);
+  uiText(fontClock, 241, 123, text, 0x000000, UI_CENTER, 45);
+  uiText(fontClock, 240, 122, text, UI_TEXT, UI_CENTER);
 
   // Karten
   bool light = lightOn || sunriseRunning;

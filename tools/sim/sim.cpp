@@ -6,6 +6,7 @@
 
 unsigned long simMillis = 0;
 int simFrames = 0;
+int simBacklight = -1;
 bool simTouching = false;
 TP_Point simPoint;
 SerialMock Serial;
@@ -69,6 +70,15 @@ int main() {
   tap(182, 206); assert(currentScreen == SCREEN_DATE);
   tap(276, 150); assert(getCurrentTime().month() == 2 && getCurrentTime().day() == 28); shot("11_datum"); goBack();
   tap(298, 206); assert(currentScreen == SCREEN_DISPLAY);
+  setCurrentTime(2026, 2, 28, 12, 0, 0); drawDisplayScreen(); shot("12_display_bild");
+  tap(280, 237); assert(displaySettings.saturation == 140);
+  press(280, 237, 3000); assert(displaySettings.saturation == 200); shot("12_display_farbe_max");
+  press(200, 237, 4000); assert(displaySettings.saturation == 0); displaySettings.saturation = 130;
+  tap(46, 237); assert(displaySettings.brightness == 90 && simBacklight == 229);
+  press(46, 237, 3000); assert(displaySettings.brightness == 10 && simBacklight == 25);
+  press(124, 237, 3000); assert(displaySettings.brightness == 100 && simBacklight == 255);
+  tap(434, 237); assert(displaySettings.contrast == 120); tap(355, 237); assert(displaySettings.contrast == 110);
+  tap(295, 26);
   tap(290, 86); assert(displaySettings.darkHour == 23); tap(440, 228); assert(displaySettings.brightDurationIndex == 3); shot("12_display"); goBack();
 
   tap(414, 206); assert(currentScreen == SCREEN_WIFI_LIST); shot("13_wlan");

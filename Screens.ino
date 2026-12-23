@@ -250,6 +250,30 @@ void handleDateButtons(int x, int y) {
 // ======================================
 // DISPLAY
 // ======================================
+static int displayPage = 0;  // 0 = Bild, 1 = Zeiten
+
+static const UiRect imageCards[3] = {{12, 142, 146, 124}, {167, 142, 146, 124}, {322, 142, 146, 124}};
+
+// Bildeinstellungen vor dem scharfen Foto, damit man die Wirkung sofort sieht
+static void drawImagePage() {
+  uiBegin(false);
+  uiTabs("Bild", "Zeiten", 0);
+  uiStepper(imageCards[0], "Helligkeit", String(displaySettings.brightness).c_str(), "%");
+  uiStepper(imageCards[1], "Farbe", String(displaySettings.saturation).c_str(), "%");
+  uiStepper(imageCards[2], "Kontrast", String(displaySettings.contrast).c_str(), "%");
+  uiEnd();
+}
+
+static void handleImagePage(int x, int y) {
+  int b = uiStepperHit(imageCards[0], x, y), s = uiStepperHit(imageCards[1], x, y), k = uiStepperHit(imageCards[2], x, y);
+  if (!b && !s && !k) return;
+  displaySettings.brightness = constrain(displaySettings.brightness + b * 10, 10, 100);
+  displaySettings.saturation = constrain(displaySettings.saturation + s * 10, 0, 200);
+  displaySettings.contrast = constrain(displaySettings.contrast + k * 10, 50, 150);
+  if (b) setBacklight(true);
+  drawImagePage();
+}
+
 static UiRect displayRow(int i) { return {12, (int16_t)(54 + i * 71), 456, 65}; }
 
 // Fünf kleine Stepper: Zeile 0/1 Stunde und Minute, Zeile 2 nur rechts
@@ -273,10 +297,14 @@ static int smallStepperHit(UiRect r, int x, int y) {
 }
 
 void drawDisplayScreen() {
+  if (displayPage == 0) {
+    drawImagePage();
+    return;
+  }
   static const char *titles[] = {"Dunkel ab", "Hell ab", "Leuchtdauer"};
   static const char *infos[] = {"Stunde : Minute", "Stunde : Minute", "nach Berührung"};
   uiBegin(true);
-  uiHeader("Display");
+  uiTabs("Bild", "Zeiten", 1);
   for (int i = 0; i < 3; i++) {
     UiRect r = displayRow(i);
     uiGlass(r, 20);
@@ -294,6 +322,16 @@ void drawDisplayScreen() {
 }
 
 void handleDisplayButtons(int x, int y) {
+  int tab = uiTabHit(x, y);
+  if (tab >= 0 && tab != displayPage) {
+    displayPage = tab;
+    drawDisplayScreen();
+    return;
+  }
+  if (displayPage == 0) {
+    handleImagePage(x, y);
+    return;
+  }
   int dh = smallStepperHit(displayCell(0, 0), x, y), dm = smallStepperHit(displayCell(0, 1), x, y);
   int hh = smallStepperHit(displayCell(1, 0), x, y), hm = smallStepperHit(displayCell(1, 1), x, y);
   int s = smallStepperHit(displayCell(2, 1), x, y);

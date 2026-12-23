@@ -65,16 +65,16 @@ struct Light {
 };
 
 static const Light lights[] = {
-  {0,    {10, 16, 38},    {24, 32, 62},    {14, 20, 38},    170, 255},
-  {330,  {10, 16, 38},    {24, 32, 62},    {14, 20, 38},    170, 255},
+  {0,    {16, 24, 54},    {32, 42, 78},    {18, 26, 48},    170, 255},
+  {330,  {16, 24, 54},    {32, 42, 78},    {18, 26, 48},    170, 255},
   {375,  {42, 44, 86},    {132, 84, 84},   {44, 40, 58},    110, 90},
-  {420,  {92, 88, 118},   {190, 134, 100}, {98, 82, 86},    40,  0},
-  {510,  {48, 84, 134},   {112, 120, 130}, {124, 124, 124}, 0,   0},
-  {1020, {52, 84, 130},   {122, 120, 122}, {126, 122, 118}, 0,   0},
-  {1125, {96, 82, 112},   {196, 116, 78},  {104, 76, 76},   30,  0},
+  {420,  {132, 112, 150}, {214, 146, 116}, {104, 88, 92},   120,  0},
+  {510,  {116, 122, 128}, {126, 128, 128}, {126, 126, 124}, 0,   0},
+  {1020, {116, 122, 128}, {130, 128, 124}, {128, 126, 120}, 0,   0},
+  {1125, {136, 98, 140},  {224, 130, 88},  {110, 80, 80},   120,  0},
   {1185, {38, 36, 78},    {112, 64, 78},   {38, 34, 54},    110, 100},
-  {1260, {10, 16, 38},    {24, 32, 62},    {14, 20, 38},    170, 255},
-  {1440, {10, 16, 38},    {24, 32, 62},    {14, 20, 38},    170, 255},
+  {1260, {16, 24, 54},    {32, 42, 78},    {18, 26, 48},    170, 255},
+  {1440, {16, 24, 54},    {32, 42, 78},    {18, 26, 48},    170, 255},
 };
 
 static Light lightAt(int minute) {
@@ -139,17 +139,22 @@ void panoramaUpdate(int minuteOfDay, int sunrise) {
   // Beim Wecken läuft das Bild von Nacht zu Tag, unabhängig von der Uhrzeit
   int minute = sunrise >= 0 ? 330 + sunrise * 180 / 100 : minuteOfDay;
   minute = constrain(minute, 0, 1439);
-  if (minute == lastMinute) return;
+  static int lastSaturation = -1, lastContrast = -1;
+  int saturation = displaySettings.saturation, contrast = displaySettings.contrast;
+  bool sameTone = saturation == lastSaturation && contrast == lastContrast;
+  if (minute == lastMinute && sameTone) return;
 
   Light l = lightAt(minute);
   // Zwischen gleichen Lichtstimmungen (Tag, Nacht) ist nichts neu zu rechnen
   static Light last;
   l.minute = 0;
-  if (lastMinute >= 0 && memcmp(&l, &last, sizeof(l)) == 0) {
+  if (lastMinute >= 0 && sameTone && memcmp(&l, &last, sizeof(l)) == 0) {
     lastMinute = minute;
     return;
   }
   last = l;
+  lastSaturation = saturation;
+  lastContrast = contrast;
   lastMinute = minute;
 
   const int B = 16;  // Kachelgröße für die Weichzeichnung
@@ -172,7 +177,12 @@ void panoramaUpdate(int minuteOfDay, int sunrise) {
       int v[3];
       for (int c = 0; c < 3; c++) {
         int s = src[c] + (((gray - src[c]) * l.gray) >> 8);
-        v[c] = min(255, (s * m[c]) >> 7);
+        s = max(0, 128 + (s - 128) * contrast / 100);  // Vor dem Einfärben, sonst wird die Nacht schwarz
+        v[c] = (s * m[c]) >> 7;
+      }
+      gray = (v[0] * 77 + v[1] * 150 + v[2] * 29) >> 8;
+      for (int c = 0; c < 3; c++) {
+        v[c] = constrain(gray + (v[c] - gray) * saturation / 100, 0, 255);
         sum[y / B + 1][x / B + 1][c] += v[c];
       }
       dst[x] = dither(v[0], v[1], v[2], x, y);

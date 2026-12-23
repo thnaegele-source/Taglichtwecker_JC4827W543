@@ -49,6 +49,15 @@ static inline void blend(int x, int y, uint32_t color, int alpha) {
   *p = color565(r, g, b);
 }
 
+// Farbsättigung aus den Display-Einstellungen auch auf Symbole und Flächen anwenden
+static uint32_t tone(uint32_t color) {
+  int c[3] = {(int)(color >> 16) & 0xFF, (int)(color >> 8) & 0xFF, (int)color & 0xFF};
+  int gray = (c[0] * 77 + c[1] * 150 + c[2] * 29) >> 8;
+  uint32_t out = 0;
+  for (int v : c) out = out << 8 | constrain(gray + (v - gray) * displaySettings.saturation / 100, 0, 255);
+  return out;
+}
+
 // Deckung (0-255) eines Pixels im abgerundeten Rechteck
 static int coverage(const UiRect &r, int radius, int x, int y) {
   if (x < r.x || y < r.y || x >= r.x + r.w || y >= r.y + r.h) return 0;
@@ -60,6 +69,7 @@ static int coverage(const UiRect &r, int radius, int x, int y) {
 }
 
 void uiFill(UiRect r, int radius, uint32_t color, int alpha) {
+  color = tone(color);
   radius = min(radius, min(r.w, r.h) / 2);
   for (int y = r.y; y < r.y + r.h; y++) {
     bool corner = y < r.y + radius || y >= r.y + r.h - radius;
@@ -71,6 +81,7 @@ void uiFill(UiRect r, int radius, uint32_t color, int alpha) {
 }
 
 void uiGlass(UiRect r, int radius, uint32_t tint, int alpha) {
+  tint = tone(tint);
   radius = min(radius, min(r.w, r.h) / 2);
   UiRect inner = {(int16_t)(r.x + 1), (int16_t)(r.y + 1), (int16_t)(r.w - 2), (int16_t)(r.h - 2)};
   for (int y = max<int>(r.y, 0); y < min(r.y + r.h, UI_HEIGHT); y++) {
@@ -115,6 +126,7 @@ static const UiGlyph *findGlyph(const UiFont &font, uint16_t code) {
 
 static void drawGlyph(const UiFont &font, const UiGlyph *g, int x, int baseline, uint32_t color, int alpha) {
   const uint8_t *bits = font.bits + g->offset;
+  color = tone(color);
   int i = 0;
   for (int row = 0; row < g->h; row++) {
     for (int col = 0; col < g->w; col++, i++) {
@@ -184,6 +196,21 @@ void uiHeader(const char *title) {
   uiGlass({10, 7, 38, 38}, 19);
   uiIcon(iconSmall, 28, 26, ICON_ARROW_BACK_IOS_NEW);
   uiText(fontTitle, UI_WIDTH / 2, 34, title, UI_TEXT, UI_CENTER);
+}
+
+static const UiRect tabRects[2] = {{130, 7, 110, 38}, {240, 7, 110, 38}};
+
+void uiTabs(const char *left, const char *right, int active) {
+  uiHeader("");
+  uiGlass({130, 7, 220, 38}, 19);
+  UiRect a = tabRects[active];
+  uiFill({(int16_t)(a.x + 3), (int16_t)(a.y + 3), (int16_t)(a.w - 6), (int16_t)(a.h - 6)}, 16, 0xFFFFFF, 90);
+  for (int i = 0; i < 2; i++) uiText(fontBody, tabRects[i].x + 55, 32, i ? right : left, UI_TEXT, UI_CENTER);
+}
+
+int uiTabHit(int x, int y) {
+  if (y >= 50) return -1;
+  return tabRects[0].contains(x, 10) ? 0 : tabRects[1].contains(x, 10) ? 1 : -1;
 }
 
 void uiSwitch(bool on, uint32_t color) {

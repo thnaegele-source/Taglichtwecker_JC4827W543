@@ -25,6 +25,10 @@ inline unsigned long millis() { return simMillis; }
 inline void delay(int ms) { simMillis += ms; }
 inline void pinMode(int, int) {}
 inline void digitalWrite(int, int) {}
+extern int simBacklight;
+inline void ledcSetup(int, int, int) {}
+inline void ledcAttachPin(int, int) {}
+inline void ledcWrite(int, int duty) { simBacklight = duty; }
 inline int digitalRead(int) { return HIGH; }
 inline bool psramFound() { return true; }
 inline void *ps_malloc(size_t n) { return malloc(n); }

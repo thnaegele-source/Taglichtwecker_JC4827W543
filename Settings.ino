@@ -39,6 +39,9 @@ static const SettingEntry settingsTable[] = {
   {"dpOnH",    &displaySettings.alwaysOnHour,        nullptr, nullptr, 0, 23},
   {"dpOnM",    &displaySettings.alwaysOnMinute,      nullptr, nullptr, 0, 59},
   {"dpBright", &displaySettings.brightDurationIndex, nullptr, nullptr, 0, 6},
+  {"dpLight",  &displaySettings.brightness,          nullptr, nullptr, 10, 100},
+  {"dpColor",  &displaySettings.saturation,          nullptr, nullptr, 0, 200},
+  {"dpContr",  &displaySettings.contrast,            nullptr, nullptr, 50, 150},
 };
 
 static const int SETTINGS_COUNT = sizeof(settingsTable) / sizeof(settingsTable[0]);

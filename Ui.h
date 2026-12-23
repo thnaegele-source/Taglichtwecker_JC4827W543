@@ -59,6 +59,8 @@ void uiWifiSignal(int cx, int cy, int level);
 
 // Bedienelemente
 void uiHeader(const char *title);                 // Zurück-Pfeil und Titel
+void uiTabs(const char *left, const char *right, int active);  // Zwei Reiter statt Titel
+int uiTabHit(int x, int y);                       // -1, 0 oder 1
 extern const UiRect uiBackButton;                 // Trefferfläche des Zurück-Pfeils
 extern const UiRect uiHeaderAction;               // Trefferfläche rechts oben (Schalter/Symbol)
 void uiSwitch(bool on, uint32_t color);           // Schalter rechts oben

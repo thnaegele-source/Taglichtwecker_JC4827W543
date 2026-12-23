@@ -274,6 +274,19 @@ void saveNightlightSettings() {
 
 static bool backlightWasOn = true;
 
+// Hintergrundbeleuchtung per PWM (LEDC, die LED-Streifen nutzen RMT)
+#define BL_CHANNEL 0
+
+void initBacklight() {
+  ledcSetup(BL_CHANNEL, 5000, 8);
+  ledcAttachPin(TFT_BL, BL_CHANNEL);
+  setBacklight(true);
+}
+
+void setBacklight(bool on) {
+  ledcWrite(BL_CHANNEL, on ? 255 * displaySettings.brightness / 100 : 0);
+}
+
 void handleBacklight() {
   DateTime now = getCurrentTime();
   
@@ -296,7 +309,7 @@ void handleBacklight() {
   
   if (shouldOn != backlightWasOn) {
     backlightWasOn = shouldOn;
-    digitalWrite(TFT_BL, shouldOn ? HIGH : LOW);
+    setBacklight(shouldOn);
     
     if (shouldOn) drawCurrentScreen();
   }

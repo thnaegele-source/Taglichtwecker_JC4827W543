@@ -11,6 +11,8 @@ struct WeatherPart {
   WeatherKind kind;
   int temp;    // Höchstwert, nachts Tiefstwert in °C
   int rain;    // Höchste Regenwahrscheinlichkeit in %
+  int wind;    // Stärkster Wind in km/h
+  int windFrom; // Richtung, aus der er kommt, in Grad (0 = Nord)
   bool past;   // Tagesabschnitt ist schon vorbei
 };
 

@@ -98,6 +98,36 @@ void uiGlass(UiRect r, int radius, uint32_t tint, int alpha) {
   }
 }
 
+void uiClearGlass(UiRect r, int radius) {
+  UiRect inner = {(int16_t)(r.x + 1), (int16_t)(r.y + 1), (int16_t)(r.w - 2), (int16_t)(r.h - 2)};
+  for (int y = r.y; y < r.y + r.h; y++) {
+    for (int x = r.x; x < r.x + r.w; x++) {
+      int c = coverage(r, radius, x, y);
+      if (!c) continue;
+      blend(x, y, 0x0A1020, c * 105 / 255);
+      blend(x, y, 0xFFFFFF, (c - coverage(inner, radius - 1, x, y)) * 70 / 255);
+    }
+  }
+}
+
+// Kleiner Pfeil (Windrichtung), geglättet über 4x4 Teilpixel
+void uiArrow(int cx, int cy, float degrees, uint32_t color, int alpha) {
+  float s = sinf(degrees * DEG_TO_RAD), c = cosf(degrees * DEG_TO_RAD);
+  for (int y = -8; y <= 8; y++) {
+    for (int x = -8; x <= 8; x++) {
+      int hits = 0;
+      for (int i = 0; i < 16; i++) {
+        float px = x + (i % 4) / 4.0f - 0.375f, py = y + (i / 4) / 4.0f - 0.375f;
+        float side = fabsf(px * c + py * s), along = px * s - py * c;  // along: Richtung Spitze
+        bool head = along > 0 && along < 7 && side < (7 - along) * 0.75f;
+        bool shaft = along > -6.5f && along <= 0 && side < 1.2f;
+        hits += head || shaft;
+      }
+      if (hits) blend(cx + x, cy + y, color, hits * alpha / 16);
+    }
+  }
+}
+
 // ======================================
 // TEXT
 // ======================================

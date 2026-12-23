@@ -290,6 +290,12 @@ void loop() {
   if (sunriseRunning) updateSunrise();
   if (sunsetRunning) updateSunset();
   
+  // Nach erfolgreicher WLAN-Verbindung von selbst zurück ins Menü
+  if (currentScreen == SCREEN_WIFI_STATUS && wifiConnected && millis() - lastScreenTime > 2000) {
+    lastScreenTime = millis();
+    openScreen(SCREEN_MENU_LIST);
+  }
+  
   // Auto-Rückkehr zum Hauptbildschirm
   if (currentScreen != SCREEN_MAIN && millis() - lastScreenTime > AUTO_BACK_DELAY) {
     currentScreen = SCREEN_MAIN;

@@ -51,6 +51,8 @@ void uiEnd();
 
 void uiFill(UiRect r, int radius, uint32_t color, int alpha);
 void uiGlass(UiRect r, int radius, uint32_t tint = 0xFFFFFF, int alpha = 40);  // Milchglas
+void uiClearGlass(UiRect r, int radius);   // Klares, leicht getöntes Glas: das Foto bleibt scharf sichtbar
+void uiArrow(int cx, int cy, float degrees, uint32_t color, int alpha = 255);  // 0 = nach oben, im Uhrzeigersinn
 int uiTextWidth(const UiFont &font, const char *text);
 void uiText(const UiFont &font, int x, int baseline, const char *text, uint32_t color = UI_TEXT,
             UiAlign align = UI_LEFT, int alpha = 255);

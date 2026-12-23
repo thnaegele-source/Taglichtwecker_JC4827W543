@@ -42,6 +42,10 @@ int httpPoll(String &body) {
   for (int h = 0; h < 72; h++) j += (h ? "," : "") + std::to_string(code[h / 6]);
   j += "],\"precipitation_probability\":[";
   for (int h = 0; h < 72; h++) j += (h ? "," : "") + std::to_string(h / 6 == 2 ? 80 : 5);
+  j += "],\"wind_speed_10m\":[";
+  for (int h = 0; h < 72; h++) j += (h ? "," : "") + std::to_string(4.4 + h % 24 * 1.5);
+  j += "],\"wind_direction_10m\":[";
+  for (int h = 0; h < 72; h++) j += (h ? "," : "") + std::to_string(h * 15 % 360);
   body = (j + "]}}").c_str();
   return 1;
 }
@@ -119,7 +123,8 @@ int main() {
   assert(wifiPassword == String("Q1wertzui") || wifiPassword == String("Q1wertyui")); shot("18_tastatur_bereit");
   tap(430, 186); assert(wifiPassword.length() == 8);
   tap(400, 240); assert(currentScreen == SCREEN_WIFI_STATUS && wifiConnected); shot("19_verbunden");
-  goBack(); shot("20_wlan_verbunden");
+  run(1500); assert(currentScreen == SCREEN_WIFI_STATUS); run(1000); assert(currentScreen == SCREEN_MENU_LIST);
+  currentScreen = SCREEN_WIFI_LIST; drawCurrentScreen(); shot("20_wlan_verbunden");
   run(21000); assert(currentScreen == SCREEN_MAIN);
 
   setCurrentTime(2026, 12, 22, 6, 30, 0); run(3000); assert(sunriseRunning); shot("21_wecken_start");
@@ -142,7 +147,10 @@ int main() {
   WeatherPart w[4]; assert(weatherToday(getCurrentTime(), w));
   assert(w[0].kind == WEATHER_PARTLY && w[0].past && w[0].temp == -1 && w[1].kind == WEATHER_RAIN && w[1].rain == 80 && !w[1].past);
   assert(w[2].kind == WEATHER_CLEAR && w[3].kind == WEATHER_SNOW && w[3].temp == 5 && !w[3].past);
+  assert(w[0].wind == 21 && w[0].windFrom == 165 && w[2].wind == 39 && w[2].windFrom == 345);
+  assert(!strcmp(windName(0), "N") && !strcmp(windName(350), "N") && !strcmp(windName(225), "SW") && !strcmp(windName(90), "O"));
   goBack(); goBack(); run(50); shot("29_haupt_wetter");
+  setCurrentTime(2026, 12, 22, 4, 0, 0); run(50); shot("29_haupt_wetter_nacht"); setCurrentTime(2026, 12, 22, 8, 0, 0); run(50); shot("29_haupt_wetter_morgen");
   tap(240, 160); assert(currentScreen == SCREEN_WEATHER); tap(430, 236); assert(!displaySettings.weatherOnMain); goBack(); goBack();
   tap(240, 160); assert(currentScreen == SCREEN_MAIN); displaySettings.weatherOnMain = true;
   before = httpRequests; run(3500000); assert(httpRequests == before); run(200000); assert(httpRequests == before + 1);  // Stündlich

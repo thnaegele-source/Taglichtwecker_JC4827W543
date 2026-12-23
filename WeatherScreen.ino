@@ -22,23 +22,38 @@ static void drawWeatherIcon(const UiFont &font, int cx, int cy, WeatherKind kind
   uiIcon(font, cx, cy, icon, color, alpha);
 }
 
+static const char *windName(int from) {
+  static const char *names[] = {"N", "NO", "O", "SO", "S", "SW", "W", "NW"};
+  return names[((from + 22) / 45) % 8];
+}
+
+// Text mit feinem Schatten, lesbar auch vor Schnee
+static void shadowText(const UiFont &font, int x, int baseline, const char *text, uint32_t color = UI_TEXT,
+                       UiAlign align = UI_LEFT, int alpha = 255) {
+  uiText(font, x + 1, baseline + 1, text, 0x000000, align, alpha * 150 / 255);
+  uiText(font, x, baseline, text, color, align, alpha);
+}
+
 // Leiste auf dem Hauptbildschirm
-static const UiRect weatherStrip = {12, 133, 456, 54};
+static const UiRect weatherStrip = {12, 129, 456, 60};
 
 static void drawWeatherStrip(const DateTime &now) {
   WeatherPart parts[4];
   if (!displaySettings.weatherOnMain || !weatherToday(now, parts)) return;
-  uiGlass(weatherStrip, 20);
+  uiClearGlass(weatherStrip, 20);
   for (int i = 0; i < 4; i++) {
-    int x = weatherStrip.x + 8 + i * 113, alpha = parts[i].past ? 110 : 255;
-    drawWeatherIcon(iconBody, x + 20, 160, parts[i].kind, i == 3, alpha);
-    uiText(fontSmall, x + 40, 154, partNames[i], UI_MUTED, UI_LEFT, alpha);
+    int x = weatherStrip.x + 8 + i * 113, alpha = parts[i].past ? 165 : 255;
+    drawWeatherIcon(iconBody, x + 18, 159, parts[i].kind, i == 3, alpha);
+    shadowText(fontSmall, x + 38, 146, partNames[i], UI_TEXT, UI_LEFT, alpha);
     String temp = String(parts[i].temp) + "°";
-    uiText(fontBody, x + 40, 175, temp.c_str(), UI_TEXT, UI_LEFT, alpha);
+    shadowText(fontBody, x + 38, 164, temp.c_str(), UI_TEXT, UI_LEFT, alpha);
     if (parts[i].rain >= 30) {
       String rain = String(parts[i].rain) + "%";
-      uiText(fontSmall, x + 44 + uiTextWidth(fontBody, temp.c_str()), 175, rain.c_str(), 0x9CD0FF, UI_LEFT, alpha);
+      shadowText(fontSmall, x + 42 + uiTextWidth(fontBody, temp.c_str()), 164, rain.c_str(), 0x9CD0FF, UI_LEFT, alpha);
     }
+    uiArrow(x + 44, 176, parts[i].windFrom + 180, UI_TEXT, alpha);
+    String wind = String(parts[i].wind) + " km/h";
+    shadowText(fontSmall, x + 54, 181, wind.c_str(), UI_TEXT, UI_LEFT, alpha);
   }
 }
 
@@ -74,7 +89,7 @@ void drawWeatherScreen() {
     return;
   }
 
-  uiBegin(true);
+  uiBegin(false);
   uiHeader("");
   int width = min(uiTextWidth(fontTitle, weatherPlace.name.c_str()), 320);
   uiTextFit(fontTitle, 240 - width / 2, 34, 320, weatherPlace.name.c_str());
@@ -83,22 +98,26 @@ void drawWeatherScreen() {
 
   for (int i = 0; i < 4; i++) {
     UiRect r = {(int16_t)(12 + i * 116), 54, 108, 146};
-    int cx = r.x + r.w / 2, alpha = parts[i].past ? 120 : 255;
-    uiGlass(r, 20);
-    uiText(fontSmall, cx, r.y + 24, partNames[i], UI_MUTED, UI_CENTER, alpha);
-    drawWeatherIcon(iconLarge, cx, r.y + 56, parts[i].kind, i == 3, alpha);
+    int cx = r.x + r.w / 2, alpha = parts[i].past ? 165 : 255;
+    uiClearGlass(r, 20);
+    shadowText(fontSmall, cx, r.y + 20, partNames[i], UI_TEXT, UI_CENTER, alpha);
+    drawWeatherIcon(iconLarge, cx, r.y + 47, parts[i].kind, i == 3, alpha);
     String temp = String(parts[i].temp) + "°";
-    uiText(fontTitle, cx + 3, r.y + 106, temp.c_str(), UI_TEXT, UI_CENTER, alpha);
+    shadowText(fontTitle, cx + 3, r.y + 92, temp.c_str(), UI_TEXT, UI_CENTER, alpha);
     String rain = String(parts[i].rain) + " %";
     int w = uiTextWidth(fontSmall, rain.c_str());
-    uiIcon(iconSmall, cx - w / 2 - 4, r.y + 126, ICON_WATER_DROP, 0x7CC0FF, alpha);
-    uiText(fontSmall, cx - w / 2 + 8, r.y + 131, rain.c_str(), UI_MUTED, UI_LEFT, alpha);
+    uiIcon(iconSmall, cx - w / 2 - 4, r.y + 108, ICON_WATER_DROP, 0x7CC0FF, alpha);
+    shadowText(fontSmall, cx - w / 2 + 8, r.y + 113, rain.c_str(), UI_TEXT, UI_LEFT, alpha);
+    String wind = String(windName(parts[i].windFrom)) + " " + String(parts[i].wind) + " km/h";
+    w = uiTextWidth(fontSmall, wind.c_str());
+    uiArrow(cx - w / 2 - 2, r.y + 129, parts[i].windFrom + 180, UI_TEXT, alpha);  // Zeigt, wohin der Wind weht
+    shadowText(fontSmall, cx - w / 2 + 9, r.y + 134, wind.c_str(), UI_TEXT, UI_LEFT, alpha);
   }
 
-  uiGlass(weatherSwitchRow, 20);
-  uiText(fontBody, 30, 232, "Auf dem Startbildschirm zeigen");
+  uiClearGlass(weatherSwitchRow, 20);
+  shadowText(fontBody, 30, 232, "Auf dem Startbildschirm zeigen");
   String info = moonText(now) + "  •  Daten: Open-Meteo.com";
-  uiText(fontSmall, 30, 252, info.c_str(), UI_MUTED);
+  shadowText(fontSmall, 30, 252, info.c_str(), UI_TEXT);
   uiSwitch(displaySettings.weatherOnMain, UI_GREEN, 220, 400);
   uiEnd();
 }

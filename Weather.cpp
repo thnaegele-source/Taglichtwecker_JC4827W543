@@ -3,7 +3,7 @@
 #define WEATHER_INTERVAL 3600000UL  // Stündlich neu laden
 #define WEATHER_RETRY     300000UL  // Nach einem Fehler
 #define WEATHER_HOURS     72
-#define NO_VALUE          -128
+#define NO_VALUE          -1000
 
 WeatherPlace weatherPlace;
 WeatherPlace weatherResults[WEATHER_MAX_PLACES];
@@ -12,7 +12,8 @@ WeatherSearch weatherSearch = SEARCH_IDLE;
 bool weatherFailed = false;
 uint8_t weatherVersion = 0;
 
-static int8_t hourTemp[WEATHER_HOURS], hourCode[WEATHER_HOURS], hourRain[WEATHER_HOURS];
+static int16_t hourTemp[WEATHER_HOURS], hourCode[WEATHER_HOURS], hourRain[WEATHER_HOURS];
+static int16_t hourWind[WEATHER_HOURS], hourWindFrom[WEATHER_HOURS];
 static uint32_t firstDay = 0;  // Tag der ersten Stunde (Tage seit 1970), 0 = keine Daten
 static String searchQuery;
 static bool searchWanted = false, forecastWanted = false;
@@ -33,7 +34,7 @@ static const char *findList(const char *json, const char *key) {
   return nullptr;
 }
 
-static bool readHours(const char *json, const char *key, int8_t *out) {
+static bool readHours(const char *json, const char *key, int16_t *out) {
   const char *p = findList(json, key);
   if (!p) return false;
   for (int i = 0; i < WEATHER_HOURS; i++) {
@@ -43,7 +44,7 @@ static bool readHours(const char *json, const char *key, int8_t *out) {
       out[i] = NO_VALUE;
       end = (char *)p + strcspn(p, ",]");
     } else {
-      out[i] = (int8_t)constrain(lroundf(v), -99L, 120L);
+      out[i] = (int16_t)constrain(lroundf(v), -999L, 999L);
     }
     end += strspn(end, " \r\n\t");
     if (*end != ',') return i == WEATHER_HOURS - 1;
@@ -60,6 +61,8 @@ static bool parseForecast(const char *json) {
   if (!readHours(json, "\"temperature_2m\"", hourTemp)) return false;
   if (!readHours(json, "\"weather_code\"", hourCode)) return false;
   if (!readHours(json, "\"precipitation_probability\"", hourRain)) return false;
+  if (!readHours(json, "\"wind_speed_10m\"", hourWind)) return false;
+  if (!readHours(json, "\"wind_direction_10m\"", hourWindFrom)) return false;
   firstDay = DateTime(year, month, day, 0, 0, 0).unixtime() / 86400UL;
   return true;
 }
@@ -180,11 +183,11 @@ static String withoutUmlauts(const String &text) {
 static String urlEncode(const String &text) {
   String out;
   for (const char *p = text.c_str(); *p; p++) {
-    if (isalnum((uint8_t)*p)) {
+    if (isalnum((uint16_t)*p)) {
       out += *p;
     } else {
       char hex[4];
-      snprintf(hex, sizeof(hex), "%%%02X", (uint8_t)*p);
+      snprintf(hex, sizeof(hex), "%%%02X", (uint16_t)*p);
       out += hex;
     }
   }
@@ -244,7 +247,7 @@ bool weatherUpdate() {
   lastTry = millis();
   job = JOB_FORECAST;
   httpStart("https://api.open-meteo.com/v1/forecast?latitude=" + weatherPlace.lat + "&longitude=" + weatherPlace.lon +
-            "&hourly=temperature_2m,weather_code,precipitation_probability&timezone=Europe%2FBerlin&forecast_days=3");
+            "&hourly=temperature_2m,weather_code,precipitation_probability,wind_speed_10m,wind_direction_10m&timezone=Europe%2FBerlin&forecast_days=3");
   return false;
 }
 
@@ -269,13 +272,17 @@ bool weatherToday(const DateTime &now, WeatherPart parts[4]) {
     bool night = i == 3;
     int start = day * 24 + 6 + i * 6;
     int count[7] = {0};
-    int temp = NO_VALUE, rain = 0, hours = 0;
+    int temp = NO_VALUE, rain = 0, hours = 0, wind = 0, windFrom = 0;
     for (int h = start; h < start + 6; h++) {
       if (hourTemp[h] == NO_VALUE || hourCode[h] == NO_VALUE) continue;
       hours++;
       count[kindFromCode(hourCode[h])]++;
       if (temp == NO_VALUE || (night ? hourTemp[h] < temp : hourTemp[h] > temp)) temp = hourTemp[h];
       rain = max<int>(rain, hourRain[h]);
+      if (hourWind[h] > wind && hourWindFrom[h] != NO_VALUE) {
+        wind = hourWind[h];
+        windFrom = hourWindFrom[h];
+      }
     }
     if (!hours) return false;
 
@@ -287,7 +294,7 @@ bool weatherToday(const DateTime &now, WeatherPart parts[4]) {
     if (count[WEATHER_RAIN] >= 2) kind = WEATHER_RAIN;
     if (count[WEATHER_SNOW] >= 2 && count[WEATHER_SNOW] >= count[WEATHER_RAIN]) kind = WEATHER_SNOW;
     if (count[WEATHER_THUNDER]) kind = WEATHER_THUNDER;
-    parts[i] = {(WeatherKind)kind, temp, rain, !night && now.hour() >= 12 + i * 6};
+    parts[i] = {(WeatherKind)kind, temp, rain, wind, windFrom, !night && now.hour() >= 12 + i * 6};
   }
   return true;
 }

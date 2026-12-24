@@ -32,6 +32,9 @@
 > - Wetter: `Weather.cpp` (Open-Meteo, Ort in `Preferences` Namespace `weather`, stündlich, Tagesabschnitte),
 >   `WeatherHttp.cpp` (HTTPS in eigenem Task), `WeatherScreen.ino` (Leiste und Bildschirme). Die Tastatur in `WiFi.ino` dient auch der Ortssuche.
 >   Windpfeil zeigt, wohin der Wind weht; der Text nennt die Herkunft. `uiClearGlass()` = klares Glas, `uiGlass()` = Milchglas.
+>   Abschnitte: Früh, Mittag, Abend, Nacht (heute) und „Morgen" = ganzer Folgetag.
+> - Hauptbildschirm: Tasten Links, Licht, Wecker, Schlafen, Rechts. `toggleSideLight()` schaltet das Nachtlicht einer Seite,
+>   `stopAllLight()` beendet jedes Licht (beide in `Backlight.ino`).
 > - Der Mond am Nachthimmel zeigt die echte Phase (`moonPhase()` in `Panorama.cpp`).
 > - Vorschau ohne Board: `tools/sim/run.sh` übersetzt den Sketch am PC, klickt sich durch und speichert Bilder.
 > - `UiFonts.h`, `UiIcons.h`, `Panorama.h` erzeugt `tools/build_assets.py`; nicht von Hand ändern.

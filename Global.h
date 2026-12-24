@@ -248,6 +248,8 @@ void handleSensor(bool currState, bool wasPressed, bool &stripOn, int startLED, 
                   int darkZone, int fadeZone, const char* side, unsigned long &releaseTime, 
                   unsigned long &firstReleaseTime, int &pressLoops, bool &isDimming, 
                   int &dimDirection, unsigned long &lastDimUpdate, int &clickCount, int pin);
+void toggleSideLight(bool left);
+void stopAllLight();
 void setNightlight(int startLED, int endLED, int darkZone, int fadeZone, int brightness);
 void initBacklight();
 void setBacklight(bool on);

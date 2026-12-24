@@ -22,7 +22,7 @@ void Arduino_Canvas::flush() { screen = buffer; simFrames++; }
 
 // Ersatz für WeatherHttp.cpp: antwortet wie Open-Meteo
 static int httpWait = 0, httpRequests = 0;
-static bool httpBroken = false;
+static bool httpBroken = false, httpExtreme = false;
 static String httpUrl;
 void httpStart(const String &url) { httpUrl = url; httpWait = 5; httpRequests++; }
 int httpPoll(String &body) {
@@ -46,6 +46,17 @@ int httpPoll(String &body) {
   for (int h = 0; h < 72; h++) j += (h ? "," : "") + std::to_string(4.4 + h % 24 * 1.5);
   j += "],\"wind_direction_10m\":[";
   for (int h = 0; h < 72; h++) j += (h ? "," : "") + std::to_string(h * 15 % 360);
+  if (httpExtreme) {  // Längste mögliche Texte
+    j = "{\"hourly\":{\"time\":[\"2026-12-22T00:00\"]";
+    const char *keys[] = {"temperature_2m", "weather_code", "precipitation_probability", "wind_speed_10m", "wind_direction_10m"};
+    const int values[] = {-20, 73, 100, 128, 315};
+    for (int k = 0; k < 5; k++) {
+      j += std::string(",\"") + keys[k] + "\":[";
+      for (int h = 0; h < 72; h++) j += (h ? "," : "") + std::to_string(values[k]);
+      j += "]";
+    }
+    j += "}}"; body = j.c_str(); return 1;
+  }
   body = (j + "]}}").c_str();
   return 1;
 }
@@ -128,8 +139,8 @@ int main() {
   run(21000); assert(currentScreen == SCREEN_MAIN);
 
   setCurrentTime(2026, 12, 22, 6, 30, 0); run(3000); assert(sunriseRunning); shot("21_wecken_start");
-  tap(80, 230); assert(!sunriseRunning && !lightOn); shot("22_licht_aus");
-  tap(400, 230); assert(sunsetRunning); shot("23_schlafen");
+  tap(147, 230); assert(!sunriseRunning && !lightOn); shot("22_licht_aus");
+  tap(333, 230); assert(sunsetRunning); shot("23_schlafen");
   tap(240, 230); assert(currentScreen == SCREEN_ALARM);
 
   // Wetter: Ort suchen, anzeigen, Fehlerfälle
@@ -144,13 +155,26 @@ int main() {
   tap(400, 240); assert(currentScreen == SCREEN_WEATHER_PLACES && weatherSearch == SEARCH_RUNNING); run(200);
   assert(weatherResultCount == 2 && weatherResults[1].name == String("München {Test}") && weatherResults[1].lon == String("-1.58")); shot("27_orte");
   tap(200, 78); assert(currentScreen == SCREEN_WEATHER && weatherPlace.lat == String("47.49")); run(200); shot("28_wetter");
-  WeatherPart w[4]; assert(weatherToday(getCurrentTime(), w));
+  WeatherPart w[WEATHER_PARTS]; assert(weatherToday(getCurrentTime(), w));
   assert(w[0].kind == WEATHER_PARTLY && w[0].past && w[0].temp == -1 && w[1].kind == WEATHER_RAIN && w[1].rain == 80 && !w[1].past);
   assert(w[2].kind == WEATHER_CLEAR && w[3].kind == WEATHER_SNOW && w[3].temp == 5 && !w[3].past);
   assert(w[0].wind == 21 && w[0].windFrom == 165 && w[2].wind == 39 && w[2].windFrom == 345);
   assert(!strcmp(windName(0), "N") && !strcmp(windName(350), "N") && !strcmp(windName(225), "SW") && !strcmp(windName(90), "O"));
   goBack(); goBack(); run(50); shot("29_haupt_wetter");
   setCurrentTime(2026, 12, 22, 4, 0, 0); run(50); shot("29_haupt_wetter_nacht"); setCurrentTime(2026, 12, 22, 8, 0, 0); run(50); shot("29_haupt_wetter_morgen");
+  assert(w[PART_TOMORROW].temp == 8 && w[PART_TOMORROW].low == -4 && w[PART_TOMORROW].kind == WEATHER_THUNDER && !w[PART_TOMORROW].past);
+
+  // Licht links/rechts
+  lightOn = sunriseRunning = sunsetRunning = leftStripOn = rightStripOn = false;
+  tap(55, 230); assert(leftStripOn && !rightStripOn); tap(425, 230); assert(leftStripOn && rightStripOn); shot("29_licht_beide");
+  tap(55, 230); assert(!leftStripOn && rightStripOn);
+  tap(147, 230); assert(sunriseRunning && lightOn && !rightStripOn);       // Licht übernimmt beide Seiten
+  tap(425, 230); assert(!sunriseRunning && !lightOn && rightStripOn && !leftStripOn);
+  tap(333, 230); assert(sunsetRunning && !rightStripOn); tap(333, 230); assert(!sunsetRunning);
+
+  httpExtreme = true; weatherSelectPlace(weatherPlace); run(300); shot("29_haupt_extrem"); openScreen(SCREEN_WEATHER); shot("29_wetter_extrem");
+  httpExtreme = false; weatherSelectPlace(weatherPlace); run(300); goBack(); goBack();
+  setCurrentTime(2026, 12, 22, 13, 5, 0);
   tap(240, 160); assert(currentScreen == SCREEN_WEATHER); tap(430, 236); assert(!displaySettings.weatherOnMain); goBack(); goBack();
   tap(240, 160); assert(currentScreen == SCREEN_MAIN); displaySettings.weatherOnMain = true;
   before = httpRequests; run(3500000); assert(httpRequests == before); run(200000); assert(httpRequests == before + 1);  // Stündlich

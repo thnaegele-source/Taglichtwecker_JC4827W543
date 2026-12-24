@@ -263,38 +263,53 @@ static WeatherKind kindFromCode(int code) {  // WMO-Wettercode
   return code == 2 ? WEATHER_PARTLY : WEATHER_CLEAR;
 }
 
-bool weatherToday(const DateTime &now, WeatherPart parts[4]) {
+// Fasst die Stunden from bis to zusammen. Regen/Schnee zählt ab minWet Stunden.
+static bool summarize(int from, int to, int minWet, WeatherPart &part) {
+  int count[7] = {0};
+  int hours = 0;
+  part = {WEATHER_CLEAR, 0, 0, 0, 0, 0, false};
+  for (int h = from; h < to; h++) {
+    if (hourTemp[h] == NO_VALUE || hourCode[h] == NO_VALUE) continue;
+    count[kindFromCode(hourCode[h])]++;
+    part.temp = hours ? max<int>(part.temp, hourTemp[h]) : hourTemp[h];
+    part.low = hours ? min<int>(part.low, hourTemp[h]) : hourTemp[h];
+    part.rain = max<int>(part.rain, hourRain[h]);
+    if (hourWind[h] > part.wind && hourWindFrom[h] != NO_VALUE) {
+      part.wind = hourWind[h];
+      part.windFrom = hourWindFrom[h];
+    }
+    hours++;
+  }
+
+  // Gewitter zählt immer, Schnee und Regen ab minWet Stunden, sonst das häufigste Wetter
+  int kind = WEATHER_CLEAR;
+  for (int k = 1; k < 7; k++) {
+    if (count[k] > count[kind]) kind = k;
+  }
+  if (count[WEATHER_RAIN] >= minWet) kind = WEATHER_RAIN;
+  if (count[WEATHER_SNOW] >= minWet && count[WEATHER_SNOW] >= count[WEATHER_RAIN]) kind = WEATHER_SNOW;
+  if (count[WEATHER_THUNDER]) kind = WEATHER_THUNDER;
+  part.kind = (WeatherKind)kind;
+  return hours > 0;
+}
+
+bool weatherToday(const DateTime &now, WeatherPart parts[WEATHER_PARTS]) {
   if (!firstDay) return false;
   long day = (long)(now.unixtime() / 86400UL) - (long)firstDay;
-  if (day < 0 || day * 24 + 30 > WEATHER_HOURS) return false;  // Daten zu alt
+  if (day < 0 || (day + 2) * 24 > WEATHER_HOURS) return false;  // Daten zu alt
 
   for (int i = 0; i < 4; i++) {  // 6-12, 12-18, 18-24, 0-6 Uhr der folgenden Nacht
-    bool night = i == 3;
     int start = day * 24 + 6 + i * 6;
-    int count[7] = {0};
-    int temp = NO_VALUE, rain = 0, hours = 0, wind = 0, windFrom = 0;
-    for (int h = start; h < start + 6; h++) {
-      if (hourTemp[h] == NO_VALUE || hourCode[h] == NO_VALUE) continue;
-      hours++;
-      count[kindFromCode(hourCode[h])]++;
-      if (temp == NO_VALUE || (night ? hourTemp[h] < temp : hourTemp[h] > temp)) temp = hourTemp[h];
-      rain = max<int>(rain, hourRain[h]);
-      if (hourWind[h] > wind && hourWindFrom[h] != NO_VALUE) {
-        wind = hourWind[h];
-        windFrom = hourWindFrom[h];
-      }
-    }
-    if (!hours) return false;
-
-    // Gewitter zählt immer, Schnee und Regen ab 2 Stunden, sonst das häufigste Wetter
-    int kind = WEATHER_CLEAR;
-    for (int k = 1; k < 7; k++) {
-      if (count[k] > count[kind]) kind = k;
-    }
-    if (count[WEATHER_RAIN] >= 2) kind = WEATHER_RAIN;
-    if (count[WEATHER_SNOW] >= 2 && count[WEATHER_SNOW] >= count[WEATHER_RAIN]) kind = WEATHER_SNOW;
-    if (count[WEATHER_THUNDER]) kind = WEATHER_THUNDER;
-    parts[i] = {(WeatherKind)kind, temp, rain, wind, windFrom, !night && now.hour() >= 12 + i * 6};
+    if (!summarize(start, start + 6, 2, parts[i])) return false;
+    if (i == PART_NIGHT) parts[i].temp = parts[i].low;
+    else parts[i].past = now.hour() >= 12 + i * 6;
   }
+
+  // Morgen: Symbol, Regen und Wind für 6-24 Uhr, Temperaturen für den ganzen Tag
+  int tomorrow = (day + 1) * 24;
+  WeatherPart whole;
+  if (!summarize(tomorrow + 6, tomorrow + 24, 4, parts[PART_TOMORROW]) || !summarize(tomorrow, tomorrow + 24, 4, whole)) return false;
+  parts[PART_TOMORROW].temp = whole.temp;
+  parts[PART_TOMORROW].low = whole.low;
   return true;
 }

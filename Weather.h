@@ -10,11 +10,17 @@ enum WeatherKind : uint8_t { WEATHER_CLEAR, WEATHER_PARTLY, WEATHER_CLOUDY, WEAT
 struct WeatherPart {
   WeatherKind kind;
   int temp;    // Höchstwert, nachts Tiefstwert in °C
+  int low;     // Tiefstwert
   int rain;    // Höchste Regenwahrscheinlichkeit in %
   int wind;    // Stärkster Wind in km/h
   int windFrom; // Richtung, aus der er kommt, in Grad (0 = Nord)
   bool past;   // Tagesabschnitt ist schon vorbei
 };
+
+// Früh, Mittag, Abend, Nacht und der ganze morgige Tag
+#define WEATHER_PARTS 5
+#define PART_NIGHT 3
+#define PART_TOMORROW 4
 
 struct WeatherPlace {
   String name, region;
@@ -35,7 +41,7 @@ void weatherLoadPlace();
 void weatherSelectPlace(const WeatherPlace &place);
 void weatherSearchPlace(const String &query);
 bool weatherUpdate();                                         // In loop(): true = neu zeichnen
-bool weatherToday(const DateTime &now, WeatherPart parts[4]); // Morgen, Mittag, Abend, Nacht; false = keine Daten
+bool weatherToday(const DateTime &now, WeatherPart parts[WEATHER_PARTS]); // false = keine Daten
 
 // Webabruf in eigenem Task (WeatherHttp.cpp), damit die Bedienung nie wartet
 void httpStart(const String &url);

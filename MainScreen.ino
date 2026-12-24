@@ -8,43 +8,24 @@ static bool weatherStripHit(int x, int y);
 // ======================================
 // HAUPTBILDSCHIRM
 // ======================================
-static const UiRect cardLight  = {12, 194, 144, 66};
-static const UiRect cardAlarm  = {168, 194, 144, 66};
-static const UiRect cardSleep  = {324, 194, 144, 66};
+// Fünf Tasten, die Lichtseiten liegen außen wie am Bett
+static const UiRect cardLeft   = {12, 203, 86, 59};
+static const UiRect cardLight  = {104, 203, 86, 59};
+static const UiRect cardAlarm  = {197, 203, 86, 59};
+static const UiRect cardSleep  = {290, 203, 86, 59};
+static const UiRect cardRight  = {382, 203, 86, 59};
 static const UiRect cornerMenu = {390, 0, 90, 60};
 
 static const char *weekdayLong[] = {"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"};
 static const char *monthLong[] = {"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
                                   "August", "September", "Oktober", "November", "Dezember"};
 
-// Fasst Wochentage (0 = Montag) kurz zusammen, z. B. "Mo–Fr"
-static String daysText(const bool *days) {
-  static const char *names[] = {"Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"};
-  int mask = 0, count = 0;
-  for (int i = 0; i < 7; i++) {
-    if (days[i]) { mask |= 1 << i; count++; }
-  }
-  if (mask == 0) return "Kein Tag";
-  if (mask == 0x7F) return "Täglich";
-  if (mask == 0x1F) return "Mo–Fr";
-  if (mask == 0x60) return "Wochenende";
-  if (count > 4) return String(count) + " Tage";
-  String text;
-  for (int i = 0; i < 7; i++) {
-    if (!days[i]) continue;
-    if (text.length()) text += " ";
-    text += names[i];
-  }
-  return text;
-}
-
-static void drawMainCard(UiRect r, UiIcon icon, const char *title, const char *info, bool on, uint32_t color) {
-  uiGlass(r, 20, on ? color : 0xFFFFFF, on ? 110 : 40);
-  UiRect circle = {(int16_t)(r.x + 10), (int16_t)(r.y + 12), 42, 42};
-  uiFill(circle, 21, on ? color : 0xFFFFFF, on ? 255 : 45);
-  uiIcon(iconBody, circle.x + 21, circle.y + 21, icon);
-  uiTextFit(fontBody, r.x + 60, r.y + 29, r.w - 66, title);
-  uiTextFit(fontSmall, r.x + 60, r.y + 49, r.w - 66, info, UI_MUTED);
+static void drawMainCard(UiRect r, UiIcon icon, const char *text, bool on, uint32_t color) {
+  int cx = r.x + r.w / 2;
+  uiGlass(r, 18, on ? color : 0xFFFFFF, on ? 110 : 40);
+  uiFill({(int16_t)(cx - 16), (int16_t)(r.y + 6), 32, 32}, 16, on ? color : 0xFFFFFF, on ? 255 : 45);
+  uiIcon(iconSmall, cx, r.y + 22, icon);
+  uiText(fontSmall, cx, r.y + 52, text, UI_TEXT, UI_CENTER);
 }
 
 void drawMainScreen() {
@@ -68,22 +49,17 @@ void drawMainScreen() {
 
   drawWeatherStrip(n);
 
-  // Karten
+  // Tasten
   bool light = lightOn || sunriseRunning;
-  drawMainCard(cardLight, ICON_LIGHTBULB, "Licht",
-               sunriseRunning ? "Geht auf" : light ? "An" : "Aus", light, UI_AMBER);
+  drawMainCard(cardLeft, ICON_LIGHTBULB, "Links", leftStripOn, UI_AMBER);
+  drawMainCard(cardRight, ICON_LIGHTBULB, "Rechts", rightStripOn, UI_AMBER);
+  drawMainCard(cardLight, ICON_WB_TWILIGHT, sunriseRunning ? "Geht auf" : "Licht", light, UI_AMBER);
 
-  if (alarmSettings.active) {
-    snprintf(text, sizeof(text), "%02d:%02d", alarmSettings.hour, alarmSettings.minute);
-    drawMainCard(cardAlarm, ICON_ALARM, text, daysText(alarmSettings.days).c_str(), true, UI_BLUE);
-  } else {
-    drawMainCard(cardAlarm, ICON_ALARM, "Wecker", "Aus", false, UI_BLUE);
-  }
+  snprintf(text, sizeof(text), "%02d:%02d", alarmSettings.hour, alarmSettings.minute);
+  drawMainCard(cardAlarm, ICON_ALARM, alarmSettings.active ? text : "Wecker", alarmSettings.active, UI_BLUE);
 
-  if (sunsetRunning) strcpy(text, "Läuft");
-  else if (sunsetSettings.active) snprintf(text, sizeof(text), "ab %02d:%02d", sunsetSettings.hour, sunsetSettings.minute);
-  else strcpy(text, "Aus");
-  drawMainCard(cardSleep, ICON_BEDTIME, "Schlafen", text, sunsetRunning, UI_INDIGO);
+  snprintf(text, sizeof(text), "ab %02d:%02d", sunsetSettings.hour, sunsetSettings.minute);
+  drawMainCard(cardSleep, ICON_BEDTIME, sunsetSettings.active && !sunsetRunning ? text : "Schlafen", sunsetRunning, UI_INDIGO);
 
   uiEnd();
 }
@@ -94,7 +70,7 @@ void updateMainScreenTime(DateTime now) {
   static unsigned long lastSunriseDraw = 0;
 
   uint32_t state = weatherVersion << 11 | (now.hour() * 60 + now.minute());
-  state = state << 6 | lightOn << 5 | sunriseRunning << 4 | sunsetRunning << 3 | wifiConnected << 2 |
+  state = state << 8 | leftStripOn << 7 | rightStripOn << 6 | lightOn << 5 | sunriseRunning << 4 | sunsetRunning << 3 | wifiConnected << 2 |
           alarmSettings.active << 1 | sunsetSettings.active;
 
   bool sunriseStep = sunriseRunning && millis() - lastSunriseDraw > 5000;
@@ -118,14 +94,18 @@ void handleMainButtons(int x, int y) {
     return;
   }
 
+  if (cardLeft.contains(x, y) || cardRight.contains(x, y)) {
+    toggleSideLight(cardLeft.contains(x, y));
+    drawMainScreen();
+    return;
+  }
+
   if (cardLight.contains(x, y)) {
     if (lightOn || sunriseRunning || sunsetRunning) {
-      lightOn = false;
-      sunriseRunning = false;
-      sunsetRunning = false;
-      strip.setBrightness(0);
+      stopAllLight();
       Serial.println("Licht AUS");
     } else {
+      stopAllLight();
       lightOn = true;
       fastSunrise = false;
       sunriseStartTime = millis();
@@ -141,13 +121,11 @@ void handleMainButtons(int x, int y) {
 
   if (cardSleep.contains(x, y)) {
     if (sunsetRunning) {
-      sunsetRunning = false;
-      lightOn = false;
-      strip.setBrightness(0);
+      stopAllLight();
       Serial.println("Sunset AUS");
     } else {
+      stopAllLight();
       sunsetRunning = true;
-      sunriseRunning = false;
       sunsetStartTime = millis();
       strip.setBrightness(1);
       Serial.println("Sunset START");

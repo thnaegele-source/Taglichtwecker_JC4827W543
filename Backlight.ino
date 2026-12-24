@@ -4,6 +4,8 @@
 #define DOUBLE_CLICK_TIME 500
 #define DIM_SPEED 2
 #define DIM_UPDATE_INTERVAL 100
+#define DARK_ZONE 32   // LEDs in der Mitte bleiben dunkel
+#define FADE_ZONE 48   // Danach weicher Übergang
 
 // Links
 static unsigned long leftReleaseTime = 0;
@@ -26,15 +28,12 @@ static unsigned long rightLastDimUpdate = 0;
 static int rightClickCount = 0;
 
 void handleSideButtons() {
-  int darkZoneLEDs = 32;
-  int fadeZoneLEDs = 48;
-  
   bool currLeft = digitalRead(TOUCH_LEFT);
   handleSensor(
     currLeft, leftWasPressed,
     leftStripOn,
     0, LEDS_PER_SIDE,
-    darkZoneLEDs, fadeZoneLEDs,
+    DARK_ZONE, FADE_ZONE,
     "Links",
     leftReleaseTime, leftFirstReleaseTime,
     leftPressLoops,
@@ -48,7 +47,7 @@ void handleSideButtons() {
     currRight, rightWasPressed,
     rightStripOn,
     LEDS_PER_SIDE, NUM_LEDS,
-    darkZoneLEDs, fadeZoneLEDs,
+    DARK_ZONE, FADE_ZONE,
     "Rechts",
     rightReleaseTime, rightFirstReleaseTime,
     rightPressLoops,
@@ -253,6 +252,35 @@ void setNightlight(int startLED, int endLED, int darkZone, int fadeZone, int bri
   strip.show();
   
   Serial.printf("setNightlight() FERTIG: %d LEDs gesetzt, brightness=%d\n", ledsSet, brightness);
+}
+
+// Beendet Sonnenaufgang, Einschlaflicht und Nachtlicht und schaltet alle LEDs aus
+void stopAllLight() {
+  lightOn = false;
+  sunriseRunning = false;
+  sunsetRunning = false;
+  screenSunriseStartTime = 0;
+  leftStripOn = false;
+  rightStripOn = false;
+  strip.setBrightness(0);
+  strip.clear();
+  strip.show();
+}
+
+// Nachtlicht einer Seite umschalten (Tasten auf dem Hauptbildschirm).
+// Läuft gerade ein Licht über beide Seiten, bleibt danach nur diese Seite an.
+void toggleSideLight(bool left) {
+  bool &on = left ? leftStripOn : rightStripOn;
+  if (lightOn || sunriseRunning || sunsetRunning) stopAllLight();
+  on = !on;
+  int start = left ? 0 : LEDS_PER_SIDE, end = left ? LEDS_PER_SIDE : NUM_LEDS;
+  if (on) {
+    setNightlight(start, end, DARK_ZONE, FADE_ZONE, savedBrightness);
+  } else {
+    for (int i = start; i < end; i++) strip.setPixelColor(i, 0);
+    strip.show();
+  }
+  Serial.printf("Licht %s %s\n", left ? "links" : "rechts", on ? "AN" : "AUS");
 }
 
 void updateDimming() {

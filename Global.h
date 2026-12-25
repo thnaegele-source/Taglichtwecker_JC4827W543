@@ -115,7 +115,6 @@ extern unsigned long sunsetStartTime;
 extern unsigned long screenSunsetStartTime;
 extern bool sunsetRunning;
 extern bool therapyRunning;
-extern bool alarmLight;  // Der laufende Sonnenaufgang kommt vom Wecker
 
 extern int currentScreen;
 extern unsigned long lastTouchTime;
@@ -166,8 +165,7 @@ struct SunsetSettings {
 struct TherapySettings {
   int duration;     // Minuten
   int brightness;   // %
-  int color;        // Index in therapyColors
-  bool afterAlarm;  // Nach dem Sonnenaufgang des Weckers von selbst starten
+  int cycle;        // Minuten, bis alle Farben einmal durchgelaufen sind
 };
 
 struct DisplaySettings {
@@ -267,11 +265,11 @@ void drawUpdateScreen();
 void updateWebPages();
 
 // Lichttherapie
-void startTherapy(bool fromSunrise);
+void startTherapy();
 void updateTherapy();
 int therapyMinutesLeft();
 void drawTherapyScreen();
-void handleTherapyButtons(int x, int y, bool repeat);
+void handleTherapyButtons(int x, int y);
 
 void updateWiFiBackground();
 uint32_t germanTimeFromUtc(uint32_t utc);

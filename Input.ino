@@ -33,7 +33,7 @@ static void handleTap(int x, int y) {
   switch (currentScreen) {
     case SCREEN_MAIN:          handleMainButtons(x, y); break;
     case SCREEN_MENU_LIST:     handleMenuButtons(x, y); break;
-    case SCREEN_THERAPY:       handleTherapyButtons(x, y, false); break;
+    case SCREEN_THERAPY:       handleTherapyButtons(x, y); break;
     case SCREEN_ALARM:         handleAlarmButtons(x, y, false); break;
     case SCREEN_ABENDLICHT:    handleAbendlichtButtons(x, y, false); break;
     case SCREEN_SUNRISE:       handleSunriseButtons(x, y); break;
@@ -54,7 +54,7 @@ static void handleTap(int x, int y) {
 // Halten: nur Werte mit +/- laufen weiter, Schalter und Tage nicht
 static void handleHold(int x, int y) {
   switch (currentScreen) {
-    case SCREEN_THERAPY:    handleTherapyButtons(x, y, true); break;
+    case SCREEN_THERAPY:    handleTherapyButtons(x, y); break;
     case SCREEN_ALARM:      handleAlarmButtons(x, y, true); break;
     case SCREEN_ABENDLICHT: handleAbendlichtButtons(x, y, true); break;
     case SCREEN_SUNRISE:    handleSunriseButtons(x, y); break;

@@ -8,12 +8,13 @@ static bool weatherStripHit(int x, int y);
 // ======================================
 // HAUPTBILDSCHIRM
 // ======================================
-// Fünf Tasten, die Lichtseiten liegen außen wie am Bett
-static const UiRect cardLeft   = {12, 203, 86, 59};
-static const UiRect cardLight  = {104, 203, 86, 59};
-static const UiRect cardAlarm  = {197, 203, 86, 59};
-static const UiRect cardSleep  = {290, 203, 86, 59};
-static const UiRect cardRight  = {382, 203, 86, 59};
+// Sechs Tasten, die Lichtseiten liegen außen wie am Bett
+static const UiRect cardLeft    = {12, 203, 71, 59};
+static const UiRect cardLight   = {89, 203, 71, 59};
+static const UiRect cardTherapy = {166, 203, 71, 59};
+static const UiRect cardAlarm   = {243, 203, 71, 59};
+static const UiRect cardSleep   = {320, 203, 71, 59};
+static const UiRect cardRight   = {397, 203, 71, 59};
 static const UiRect cornerMenu = {390, 0, 90, 60};
 
 static const char *weekdayLong[] = {"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"};
@@ -50,11 +51,12 @@ void drawMainScreen() {
   drawWeatherStrip(n);
 
   // Tasten
-  bool light = lightOn || sunriseRunning;
+  bool light = (lightOn && !therapyRunning) || sunriseRunning;
   drawMainCard(cardLeft, ICON_LIGHTBULB, "Links", leftStripOn, UI_AMBER);
   drawMainCard(cardRight, ICON_LIGHTBULB, "Rechts", rightStripOn, UI_AMBER);
   snprintf(text, sizeof(text), "%d min", therapyMinutesLeft());
-  drawMainCard(cardLight, therapyRunning ? ICON_LIGHT_MODE : ICON_WB_TWILIGHT, therapyRunning ? text : sunriseRunning ? "Geht auf" : "Licht", light, UI_AMBER);
+  drawMainCard(cardTherapy, ICON_LIGHT_MODE, therapyRunning ? text : "Therapie", therapyRunning, UI_GREEN);
+  drawMainCard(cardLight, ICON_WB_TWILIGHT, sunriseRunning ? "Geht auf" : "Licht", light, UI_AMBER);
 
   snprintf(text, sizeof(text), "%02d:%02d", alarmSettings.hour, alarmSettings.minute);
   drawMainCard(cardAlarm, ICON_ALARM, alarmSettings.active ? text : "Wecker", alarmSettings.active, UI_BLUE);
@@ -70,8 +72,8 @@ void updateMainScreenTime(DateTime now) {
   static uint32_t lastState = 0xFFFFFFFF;
   static unsigned long lastSunriseDraw = 0;
 
-  uint32_t state = weatherVersion << 11 | (now.hour() * 60 + now.minute());
-  state = state << 8 | leftStripOn << 7 | rightStripOn << 6 | lightOn << 5 | sunriseRunning << 4 | sunsetRunning << 3 | wifiConnected << 2 |
+  uint32_t state = (weatherVersion & 0xF) << 11 | (now.hour() * 60 + now.minute());
+  state = state << 9 | therapyRunning << 8 | leftStripOn << 7 | rightStripOn << 6 | lightOn << 5 | sunriseRunning << 4 | sunsetRunning << 3 | wifiConnected << 2 |
           alarmSettings.active << 1 | sunsetSettings.active;
 
   bool sunriseStep = sunriseRunning && millis() - lastSunriseDraw > 5000;
@@ -101,8 +103,15 @@ void handleMainButtons(int x, int y) {
     return;
   }
 
+  if (cardTherapy.contains(x, y)) {
+    if (therapyRunning) stopAllLight();
+    else startTherapy();
+    drawMainScreen();
+    return;
+  }
+
   if (cardLight.contains(x, y)) {
-    if (lightOn || sunriseRunning || sunsetRunning) {
+    if ((lightOn && !therapyRunning) || sunriseRunning || sunsetRunning) {
       stopAllLight();
       Serial.println("Licht AUS");
     } else {

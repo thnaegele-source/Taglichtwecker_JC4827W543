@@ -196,9 +196,9 @@ int main() {
   run(21000); assert(currentScreen == SCREEN_MAIN);
 
   setCurrentTime(2026, 12, 22, 6, 30, 0); run(3000); assert(sunriseRunning); shot("21_wecken_start");
-  tap(147, 230); assert(!sunriseRunning && !lightOn); shot("22_licht_aus");
-  tap(333, 230); assert(sunsetRunning); shot("23_schlafen");
-  tap(240, 230); assert(currentScreen == SCREEN_ALARM);
+  tap(124, 230); assert(!sunriseRunning && !lightOn); shot("22_licht_aus");
+  tap(355, 230); assert(sunsetRunning); shot("23_schlafen");
+  tap(278, 230); assert(currentScreen == SCREEN_ALARM);
 
   // Wetter: Ort suchen, anzeigen, Fehlerfälle
   goBack(); menu(SCREEN_WEATHER); assert(currentScreen == SCREEN_WEATHER); shot("24_wetter_ohne_ort");
@@ -225,9 +225,9 @@ int main() {
   lightOn = sunriseRunning = sunsetRunning = leftStripOn = rightStripOn = false;
   tap(55, 230); assert(leftStripOn && !rightStripOn); tap(425, 230); assert(leftStripOn && rightStripOn); shot("29_licht_beide");
   tap(55, 230); assert(!leftStripOn && rightStripOn);
-  tap(147, 230); assert(sunriseRunning && lightOn && !rightStripOn);       // Licht übernimmt beide Seiten
+  tap(124, 230); assert(sunriseRunning && lightOn && !rightStripOn);       // Licht übernimmt beide Seiten
   tap(425, 230); assert(!sunriseRunning && !lightOn && rightStripOn && !leftStripOn);
-  tap(333, 230); assert(sunsetRunning && !rightStripOn); tap(333, 230); assert(!sunsetRunning);
+  tap(355, 230); assert(sunsetRunning && !rightStripOn); tap(355, 230); assert(!sunsetRunning);
 
   httpExtreme = true; weatherSelectPlace(weatherPlace); run(300); shot("29_haupt_extrem"); openScreen(SCREEN_WEATHER); shot("29_wetter_extrem"); goBack(); assert(currentScreen == SCREEN_MAIN);
   httpExtreme = false; weatherSelectPlace(weatherPlace); run(300);
@@ -293,25 +293,32 @@ int main() {
   haCode = 200; run(70000); assert(stationValue[ST_TEMP] == -4.6f);
   swipe(300, 100, 100, 100); assert(currentScreen == SCREEN_MENU_LIST); shot("41_menue");
 
-  // Lichttherapie
+  // Lichttherapie: startet nur über den Hauptbildschirm
   menu(SCREEN_THERAPY); assert(currentScreen == SCREEN_THERAPY); shot("50_therapie");
-  therapySettings = {30, 100, 0, false}; tap(200, 130); assert(therapySettings.duration == 35); tap(46, 130); tap(46, 130); assert(therapySettings.duration == 25);
-  tap(240, 197); assert(therapySettings.color == 2); tap(100, 197); assert(therapySettings.color == 0);
-  tap(200, 244); assert(therapySettings.afterAlarm);
-  tap(380, 244); assert(therapyRunning && lightOn && strip.shownLevel <= 2); run(30000); assert(strip.shownLevel >= 33 && strip.shownLevel <= 36);
-  shot("51_therapie_laeuft"); assert(currentScreen == SCREEN_MAIN || currentScreen == SCREEN_THERAPY); run(35000); assert(strip.shownLevel == 69 && strip.shown == 0xFFFFFF);
-  assert(currentScreen == SCREEN_MAIN); shot("52_haupt_therapie"); assert(therapyMinutesLeft() == 24);
-  therapySettings.color = 3; run(50); assert(strip.shown == 0xFF0000 && strip.shownLevel == 209); therapySettings.color = 0;
-  run(24 * 60000 - 20000); assert(therapyRunning && strip.shownLevel < 69); run(30000); assert(!therapyRunning && !lightOn && strip.shown == 0);
-  startTherapy(false); run(100); tap(147, 230); assert(!therapyRunning && !lightOn);           // Licht-Taste beendet
-  startTherapy(false); run(100); tap(55, 230); assert(!therapyRunning && leftStripOn); stopAllLight();
-  tap(147, 230); assert(sunriseRunning); run(alarmSettings.sunriseDuration * 60000 + 1000); assert(!sunriseRunning && lightOn && !therapyRunning); stopAllLight();  // Von Hand: keine Therapie
+  tap(140, 136); assert(therapySettings.duration == 35); tap(32, 136); tap(32, 136); assert(therapySettings.duration == 25);
+  tap(290, 136); assert(therapySettings.brightness == 75); tap(450, 136); assert(therapySettings.cycle == 11);
+  for (int y = 180; y < 272; y += 15) for (int x = 20; x < 470; x += 40) tap(x, y);
+  assert(!therapyRunning); therapySettings = {25, 80, 8}; goBack(); goBack(); assert(currentScreen == SCREEN_MAIN);
+  auto parts = [](uint32_t c) { return std::array<int, 3>{(int)(c >> 16), (int)(c >> 8 & 255), (int)(c & 255)}; };
+  tap(200, 230); assert(therapyRunning && strip.shownLevel < 5); shot("51_therapie_start"); run(9000); assert(strip.shownLevel > 30 && strip.shownLevel < 50); run(12000);
+  assert(strip.shownLevel == 80); shot("52_haupt_therapie");
+  uint32_t seen = 0; int jump = 0; auto old = parts(strip.shown);
+  for (int i = 0; i < 8 * 600; i++) {  // Eine ganze Runde: alle Farben, keine Sprünge, Strom begrenzt
+    run(100); auto c = parts(strip.shown); assert(c[0] + c[1] + c[2] <= 535);
+    for (int k = 0; k < 3; k++) { jump = max(jump, abs(c[k] - old[k])); if (c[k] == max(c[0], max(c[1], c[2]))) seen |= 1 << k; }
+    old = c;
+  }
+  assert(seen == 7 && jump <= 2 && therapyMinutesLeft() == 17);
+  run(17 * 60000 - 30000); assert(therapyRunning && strip.shownLevel < 60); run(12000); assert(!therapyRunning && !lightOn && strip.shown == 0);
+  tap(200, 230); run(100); tap(200, 230); assert(!therapyRunning && !lightOn && strip.shown == 0);
+  tap(200, 230); run(100); tap(55, 230); assert(!therapyRunning && leftStripOn && !lightOn);
+  tap(200, 230); assert(therapyRunning && !leftStripOn); tap(124, 230); assert(!therapyRunning && sunriseRunning);
+  run(alarmSettings.sunriseDuration * 60000 + 1000); assert(!sunriseRunning && lightOn && !therapyRunning);
+  tap(200, 230); assert(therapyRunning); tap(355, 230); assert(!therapyRunning && sunsetRunning); stopAllLight();
   bool savedDays[7]; memcpy(savedDays, alarmSettings.days, 7); for (bool &d : alarmSettings.days) d = true;
-  alarmSettings.active = true; alarmSettings.vorher = 0; setCurrentTime(2026, 12, 22, alarmSettings.hour, alarmSettings.minute, 0); startTherapy(false); run(500);
-  assert(sunriseRunning && !therapyRunning && alarmLight); run(alarmSettings.sunriseDuration * 60000 + 1000);
-  assert(therapyRunning && !sunriseRunning && abs(strip.shownLevel - alarmSettings.maxBrightness) <= 1); run(61000); assert(strip.shown == 0xFFFFFF && strip.shownLevel == 69);
-  setCurrentTime(2026, 12, 22, sunsetSettings.hour, sunsetSettings.minute, 0); for (bool &d : sunsetSettings.days) d = true; sunsetSettings.active = true; run(500); assert(sunsetRunning && !therapyRunning); sunsetSettings.active = false;
-  stopAllLight(); alarmSettings.active = false; memcpy(alarmSettings.days, savedDays, 7); therapySettings.afterAlarm = false;
+  alarmSettings.active = true; alarmSettings.vorher = 0; setCurrentTime(2026, 12, 22, alarmSettings.hour, alarmSettings.minute, 0); startTherapy(); run(500);
+  assert(sunriseRunning && !therapyRunning); run(alarmSettings.sunriseDuration * 60000 + 1000); assert(lightOn && !therapyRunning);
+  stopAllLight(); alarmSettings.active = false; memcpy(alarmSettings.days, savedDays, 7);
 
   // Update
   openScreen(SCREEN_MENU_LIST); menu(SCREEN_UPDATE); run(50); assert(simPage == WEB_UPDATE); shot("53_update");

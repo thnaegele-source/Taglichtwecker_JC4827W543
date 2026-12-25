@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TEXT = "".join(map(chr, range(32, 127))) + "äöüÄÖÜß°·•–…²³"
+TEXT = "".join(map(chr, range(32, 127))) + "äöüÄÖÜß°·•–…²³„“"
 ICONS = ("alarm wb_twilight bedtime nights_stay schedule calendar_month brightness_6 wifi wifi_off settings lock "
          "backspace shift arrow_back_ios_new add remove refresh lightbulb check visibility visibility_off "
          "wifi_1_bar wifi_2_bar space_bar error sunny partly_cloudy_day partly_cloudy_night cloud foggy rainy "

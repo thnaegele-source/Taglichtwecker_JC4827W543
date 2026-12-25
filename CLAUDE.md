@@ -44,8 +44,9 @@
 >   Auslieferung ändern. Die neue Version wird erst nach 20 s Laufzeit bestätigt, sonst startet der Bootloader wieder die alte.
 >   Nach einem WLAN-Update kann das Programm in `app1` liegen: Per USB auf `0x10000` Geflashtes startet dann erst, wenn zusätzlich
 >   `boot_app0.bin` (aus dem ESP32-Core) auf `0xE000` geschrieben wird.
-> - Lichttherapie: `LightTherapy.ino`, 100 % entspricht dem Strombedarf des Aufwachlichts bei 100 %.
-> - Hauptbildschirm: Tasten Links, Licht, Wecker, Schlafen, Rechts. `toggleSideLight()` schaltet das Nachtlicht einer Seite,
+> - Lichttherapie: `LightTherapy.ino`, langsam fließende Farben, Start nur über die Taste „Therapie" auf dem Hauptbildschirm (Nutzerwunsch).
+>   Farbsumme je Farbe höchstens 535, damit sie nicht mehr Strom braucht als das Aufwachlicht.
+> - Hauptbildschirm: Tasten Links, Licht, Therapie, Wecker, Schlafen, Rechts. `toggleSideLight()` schaltet das Nachtlicht einer Seite,
 >   `stopAllLight()` beendet jedes Licht (beide in `Backlight.ino`).
 > - Der Mond am Nachthimmel zeigt die echte Phase (`moonPhase()` in `Panorama.cpp`).
 > - Vorschau ohne Board: `tools/sim/run.sh` übersetzt den Sketch am PC, klickt sich durch und speichert Bilder.

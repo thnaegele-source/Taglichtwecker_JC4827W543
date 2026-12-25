@@ -162,7 +162,6 @@ void handleSensor(
         Serial.printf("%s: Sonnenaufgang STOPP - ALLE LEDs AUS\n", side);
       } else {
         therapyRunning = false;
-        alarmLight = false;
         leftStripOn = false;
         rightStripOn = false;
         stripOn = false;
@@ -266,7 +265,6 @@ void stopAllLight() {
   sunriseRunning = false;
   sunsetRunning = false;
   therapyRunning = false;
-  alarmLight = false;
   screenSunriseStartTime = 0;
   leftStripOn = false;
   rightStripOn = false;
@@ -382,7 +380,6 @@ void checkAlarmTrigger() {
     leftStripOn = false;
     rightStripOn = false;
     therapyRunning = false;
-    alarmLight = true;
     
     lightOn = true;
     fastSunrise = false;
@@ -421,7 +418,6 @@ void checkSunsetTrigger() {
     rightStripOn = false;
     sunriseRunning = false;
     therapyRunning = false;
-    alarmLight = false;
     
     sunsetRunning = true;
     sunsetStartTime = millis();

@@ -12,11 +12,12 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TEXT = "".join(map(chr, range(32, 127))) + "äöüÄÖÜß°·•–…"
+TEXT = "".join(map(chr, range(32, 127))) + "äöüÄÖÜß°·•–…²³"
 ICONS = ("alarm wb_twilight bedtime nights_stay schedule calendar_month brightness_6 wifi wifi_off settings lock "
          "backspace shift arrow_back_ios_new add remove refresh lightbulb check visibility visibility_off "
          "wifi_1_bar wifi_2_bar space_bar error sunny partly_cloudy_day partly_cloudy_night cloud foggy rainy "
-         "cloudy_snowing thunderstorm location_on water_drop").split()
+         "cloudy_snowing thunderstorm location_on water_drop "
+         "home thermometer humidity_percentage compress air wind_power").split()
 
 
 def carray(data):
@@ -71,7 +72,7 @@ def fonts(inter, symbols, codepoints):
     out += make_font("fontSmall", ui(14, 500), text)
     out += make_font("fontBody", ui(18, 500), text)
     out += make_font("fontTitle", ui(22, 600), text)
-    out += make_font("fontValue", ui(46, 500), [(c, ord(c)) for c in "0123456789:"])
+    out += make_font("fontValue", ui(46, 500), [(c, ord(c)) for c in "0123456789:-,°–"])
     out += make_font("fontClock", ui(104, 300), [(c, ord(c)) for c in "0123456789:"])
     out += make_font("iconSmall", sym(20), icons)
     out += make_font("iconBody", sym(28), icons)

@@ -24,6 +24,7 @@ static const MenuTile menuTiles[] = {
   {"Datum",         ICON_CALENDAR_MONTH, 0xE5533D, SCREEN_DATE},
   {"Display",       ICON_BRIGHTNESS_6,   0x1FA2A8, SCREEN_DISPLAY},
   {"WLAN",          ICON_WIFI,           0x34A853, SCREEN_WIFI_LIST},
+  {"Smart Home",    ICON_HOME,           0x18A0C8, SCREEN_HA},
 };
 
 static const int MENU_COUNT = sizeof(menuTiles) / sizeof(menuTiles[0]);
@@ -364,6 +365,9 @@ void drawCurrentScreen() {
     case SCREEN_WIFI_LIST:     drawWiFiListScreen(); break;
     case SCREEN_WEATHER_SEARCH:
     case SCREEN_WIFI_KEYBOARD: drawWiFiKeyboardScreen(); break;
+    case SCREEN_FORECAST:      drawForecastScreen(); break;
+    case SCREEN_STATION:       drawStationScreen(); break;
+    case SCREEN_HA:            drawHaScreen(); break;
     case SCREEN_WEATHER:       drawWeatherScreen(); break;
     case SCREEN_WEATHER_PLACES: drawWeatherPlacesScreen(); break;
   }
@@ -377,7 +381,9 @@ void openScreen(int screen) {
 void goBack() {
   switch (currentScreen) {
     case SCREEN_MAIN:          break;
+    case SCREEN_FORECAST:
     case SCREEN_MENU_LIST:     openScreen(SCREEN_MAIN); break;
+    case SCREEN_STATION:       openScreen(SCREEN_FORECAST); break;
     case SCREEN_WIFI_KEYBOARD:
     case SCREEN_WIFI_STATUS:   openScreen(SCREEN_WIFI_LIST); break;
     case SCREEN_WEATHER_SEARCH: openScreen(SCREEN_WEATHER); break;

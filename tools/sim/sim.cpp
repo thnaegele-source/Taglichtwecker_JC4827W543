@@ -2,8 +2,10 @@
 #include "Global.h"
 #include "Ui.h"
 #include "Weather.h"
+#include "HomeAssistant.h"
 #undef NDEBUG
 #include <cassert>
+#include <array>
 
 unsigned long simMillis = 0;
 int simFrames = 0;
@@ -60,6 +62,43 @@ int httpPoll(String &body) {
   body = (j + "]}}").c_str();
   return 1;
 }
+
+// Ersatz für HaNet.cpp. Mit HA_URL und HA_TOKEN in der Umgebung wird ein echtes Home Assistant gefragt.
+static int haWait = 0, haCode = 200, haRequests = 0;
+static bool haLive = false;
+static std::string haAnswer, haLastUrl, haLastBody;
+void haServerRun(bool) {}
+void haHttpStart(const std::string &url, const std::string &token, const std::string &body, HistoryParser *parser) {
+  haWait = 5; haRequests++; haLastUrl = url; haLastBody = body; haAnswer.clear();
+  if (haLive) {
+    FILE *f = fopen("build/ha_body", "w"); fputs(body.c_str(), f); fclose(f);
+    std::string cmd = "curl -s --noproxy '*' -w '%{http_code}' -H 'Authorization: Bearer " + token + "' " +
+      (body.empty() ? "" : "-H 'Content-Type: application/json' --data-binary @build/ha_body ") + "'" + url + "'";
+    f = popen(cmd.c_str(), "r"); char b[777]; size_t n; while ((n = fread(b, 1, sizeof(b), f))) haAnswer.append(b, n); pclose(f);
+    haCode = atoi(haAnswer.substr(haAnswer.size() - 3).c_str()); haAnswer.resize(haAnswer.size() - 3);
+  } else if (haCode != 200) {
+  } else if (strstr(body.c_str(), "states.sensor")) {
+    haAnswer = "sensor.wohnzimmer|temperature|°C|21.5|Wohnzimmer <b>\nsensor.ws_temp|temperature|°C|-4.6|Wetterstation Außen\n"
+      "sensor.ws_hum|humidity|%|87|Wetterstation Feuchte\nsensor.ws_wind|wind_speed|km/h|17.6|Wetterstation Wind\nsensor.ws_gust|wind_speed|km/h|104.2|Wetterstation Gust\n"
+      "sensor.ws_dir|wind_direction|°|228|Wetterstation Richtung\nsensor.ws_rain|precipitation|mm|12.4|Wetterstation Regen heute";
+  } else if (parser) {
+    // Temperatur: Wert von vor dem Beginn, Ausfall, Zeitzone, verschachtelte Attribute
+    uint32_t local = getCurrentTime().unixtime(), start = local - 3600 - historyRanges[historyRange].count * historyRanges[historyRange].step;
+    haAnswer = "[[";
+    for (int i = -1; i < historyRanges[historyRange].count; i++) {
+      DateTime t(start + i * historyRanges[historyRange].step + 60);
+      char row[300];
+      snprintf(row, sizeof(row), "%s{\"entity_id\":\"x\",\"state\":\"%s\",\"attributes\":{\"state\":\"99\",\"n\":[1,2]},\"last_changed\":\"%04d-%02d-%02dT%02d:%02d:%02d.123+00:00\"}",
+        i < 0 ? "" : ",", i == 50 ? "unavailable" : std::to_string(-2 + 6 * sin(i / 23.0) + sin(i * 1.7) * .3).c_str(), t.year(), t.month(), t.day(), t.hour(), t.minute(), t.second());
+      haAnswer += row;
+    }
+    haAnswer += "]]";
+  } else {
+    haAnswer = "-4.6|°C\n87|%\n1013.24|hPa\n17.6|km/h\n104.2|km/h\n228|°\n12.4|mm\n0.0|mm/h\nunavailable|W/m²\n0.4|UV index\nENDE";
+  }
+  if (parser) for (size_t i = 0; i < haAnswer.size(); i += 7) parser->feed(haAnswer.data() + i, min<size_t>(7, haAnswer.size() - i));
+}
+int haHttpPoll(std::string &body) { if (haWait-- > 0) return -1; body = haAnswer; return haCode; }
 
 static void shot(const char *name) {
   std::string path = std::string("build/") + name + ".ppm";
@@ -189,5 +228,58 @@ int main() {
   assert(near(DateTime(2026, 8, 28, 4, 18, 0), 180) && near(DateTime(2027, 8, 2, 10, 5, 0), 0) && near(DateTime(2024, 4, 8, 18, 21, 0), 0));
   static const int days[] = {9, 12, 16, 20, 24, 28, 31};
   for (int d : days) { setCurrentTime(2026, 12, d, 23, 0, 0); drawMainScreen(); shot((std::string("30_mond_") + (d < 10 ? "0" : "") + std::to_string(d)).c_str()); }
+
+  // Wetterstation aus Home Assistant
+  setCurrentTime(2026, 12, 22, 13, 5, 0); weatherSelectPlace(weatherPlace); run(300);
+  currentScreen = SCREEN_MAIN; drawCurrentScreen();
+  auto swipe = [](int x0, int y0, int x1, int y1) {
+    simTouching = true;
+    for (int i = 0; i <= 10; i++) { simPoint.x = x0 + (x1 - x0) * i / 10; simPoint.y = y0 + (y1 - y0) * i / 10; run(20); }
+    simTouching = false; run(150);
+  };
+  assert(haRequests == 0);
+  swipe(100, 100, 300, 100); assert(currentScreen == SCREEN_FORECAST); shot("31_uebersicht_ohne_ha");
+  swipe(200, 220, 200, 80); assert(currentScreen == SCREEN_HA); shot("32_ha_einrichten"); goBack();
+  haSaveAccess(" 192.168.1.5/lovelace ", " abc "); run(300);
+  assert(haLastUrl == "http://192.168.1.5:8123/api/template" && haStatus == HA_OK);
+  std::string page = haSetupPage();
+  assert(page.find("abc") == std::string::npos || page.find("value='abc'") == std::string::npos);
+  assert(page.find("<b>") == std::string::npos && page.find("sensor.ws_temp selected") != std::string::npos && page.find("sensor.ws_gust selected") != std::string::npos);
+  assert(page.find("sensor.wohnzimmer selected") == std::string::npos);
+  haSaveAccess("http://boese.example", ""); assert(!haHasAccess()); haSaveAccess("192.168.1.5", "abc"); run(300);
+  std::string sensors[ST_COUNT]; for (int i = 0; i < ST_COUNT; i++) sensors[i] = "sensor.s" + std::to_string(i);
+  sensors[0] = "sensor.x') }}"; haSaveSensors(sensors); assert(!haHasValue(0));
+  sensors[0] = "sensor.s0"; haSaveSensors(sensors); currentScreen = SCREEN_MAIN; run(300);
+  assert(stationValue[ST_TEMP] == -4.6f && stationValue[ST_UV] == 0.4f && isnan(stationValue[ST_SOLAR]) && stationUnit[ST_PRESSURE] == "hPa");
+  swipe(100, 100, 300, 100); assert(currentScreen == SCREEN_FORECAST); shot("33_uebersicht");
+  swipe(200, 220, 200, 80); assert(currentScreen == SCREEN_STATION); shot("34_verlauf_laden"); run(300); assert(historyState == HISTORY_READY); shot("35_verlauf_24h");
+  assert(fabsf(historyData[0] + 2) < 0.1f && fabsf(historyData[50] - historyData[49]) < 0.001f);
+  tap(160, 26); run(300); assert(historyRange == 0 && historyState == HISTORY_READY); shot("36_verlauf_6h");
+  tap(320, 26); tap(35, 240); run(300); assert(historyRange == 2); shot("37_verlauf_7tage");
+  tap(80, 240); run(300); assert(historyValue == ST_HUMIDITY);
+  tap(262, 240); run(300); assert(historyValue == ST_WINDDIR); shot("38_verlauf_richtung");
+  haCode = 401; run(20000); assert(haStatus == HA_REFUSED && stationValue[ST_TEMP] == -4.6f); haCode = 0; tap(35, 240); run(300); assert(historyState == HISTORY_FAILED); shot("39_verlauf_fehler");
+  swipe(200, 80, 200, 220); assert(currentScreen == SCREEN_FORECAST); shot("40_ha_weg"); run(650000); assert(isnan(stationValue[ST_TEMP]) && currentScreen == SCREEN_MAIN);
+  haCode = 200; run(70000); assert(stationValue[ST_TEMP] == -4.6f);
+  swipe(300, 100, 100, 100); assert(currentScreen == SCREEN_MENU_LIST); shot("41_menue");
+
+  if (getenv("HA_URL")) {
+    haLive = true;
+    time_t t = time(nullptr); setCurrentTime(1970 + 0, 1, 1, 0, 0, 0);
+    DateTime d = DateTime(germanTimeFromUtc(t)); setCurrentTime(d.year(), d.month(), d.day(), d.hour(), d.minute(), d.second());
+    haSaveSensors(std::array<std::string, ST_COUNT>().data());
+    haSaveAccess(getenv("HA_URL"), getenv("HA_TOKEN")); run(300); assert(haStatus == HA_OK);
+    page = haSetupPage(); FILE *f = fopen("build/ha_seite.html", "w"); fputs(page.c_str(), f); fclose(f);
+    for (int v = 0; v < ST_COUNT; v++) {
+      size_t p = page.find(std::string("name=e") + std::to_string(v) + ">"), e = page.find("</select>", p), q = page.rfind(" selected>", e);
+      size_t b = q == std::string::npos || q < p ? 0 : page.rfind("=", q) + 1;
+      sensors[v] = b ? page.substr(b, q - b) : ""; printf("LIVE %s -> %s\n", stationTitles[v], sensors[v].c_str());
+    }
+    haSaveSensors(sensors); run(300); assert(haStatus == HA_OK);
+    for (int v = 0; v < ST_COUNT; v++) printf("LIVE %s = %g %s\n", stationTitles[v], stationValue[v], stationUnit[v].c_str());
+    haRequestHistory(ST_TEMP, 0); run(300); printf("LIVE Verlauf: Status %d, %zu Bytes, letzte Werte %g %g %g\n", historyState, haAnswer.size(), historyData[117], historyData[118], historyData[119]);
+    assert(historyState == HISTORY_READY);
+    haSaveAccess(getenv("HA_URL"), "falsch"); run(300); assert(haStatus == HA_REFUSED);
+  }
   puts("Alle Bedienschritte OK");
 }

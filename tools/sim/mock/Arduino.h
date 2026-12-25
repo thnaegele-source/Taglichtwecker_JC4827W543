@@ -10,6 +10,8 @@
 #include <functional>
 #include <string>
 #include <sys/time.h>
+using std::isnan;
+using std::isinf;
 using std::max;
 using std::min;
 #define PROGMEM

@@ -22,6 +22,11 @@ struct WeatherPart {
 #define PART_NIGHT 3
 #define PART_TOMORROW 4
 
+struct WeatherHour {
+  WeatherKind kind;
+  int temp, rain;
+};
+
 struct WeatherPlace {
   String name, region;
   String lat, lon;
@@ -42,6 +47,8 @@ void weatherSelectPlace(const WeatherPlace &place);
 void weatherSearchPlace(const String &query);
 bool weatherUpdate();                                         // In loop(): true = neu zeichnen
 bool weatherToday(const DateTime &now, WeatherPart parts[WEATHER_PARTS]); // false = keine Daten
+
+bool weatherHour(const DateTime &now, int offset, WeatherHour &hour);  // Vorhersage für offset Stunden nach jetzt
 
 // Webabruf in eigenem Task (WeatherHttp.cpp), damit die Bedienung nie wartet
 void httpStart(const String &url);

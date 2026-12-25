@@ -33,6 +33,12 @@
 >   `WeatherHttp.cpp` (HTTPS in eigenem Task), `WeatherScreen.ino` (Leiste und Bildschirme). Die Tastatur in `WiFi.ino` dient auch der Ortssuche.
 >   Windpfeil zeigt, wohin der Wind weht; der Text nennt die Herkunft. `uiClearGlass()` = klares Glas, `uiGlass()` = Milchglas.
 >   Abschnitte: Früh, Mittag, Abend, Nacht (heute) und „Morgen" = ganzer Folgetag.
+> - Wetterstation aus Home Assistant (REST, kein MQTT): `HomeAssistant.cpp` (Abrufe, Sensorzuordnung, Einrichtungsseite, `HistoryParser`),
+>   `HaNet.cpp` (HTTP in eigenem Task, Webserver nur solange `SCREEN_HA` offen ist), `WeatherStation.ino` (Bildschirme).
+>   Hauptbildschirm nach rechts wischen = Übersicht, dort nach oben = Verlauf (6 h, 24 h, 7 Tage). Adresse, Token und Sensoren liegen
+>   in `Preferences` Namespace `ha`. Der Token wird nie angezeigt und nie an eine andere Adresse geschickt.
+>   Test gegen ein echtes Home Assistant: `HA_URL=… HA_TOKEN=… tools/sim/run.sh`.
+> - Der Programmspeicher ist zu rund 95 % belegt (maximal 1310720 Bytes).
 > - Hauptbildschirm: Tasten Links, Licht, Wecker, Schlafen, Rechts. `toggleSideLight()` schaltet das Nachtlicht einer Seite,
 >   `stopAllLight()` beendet jedes Licht (beide in `Backlight.ino`).
 > - Der Mond am Nachthimmel zeigt die echte Phase (`moonPhase()` in `Panorama.cpp`).

@@ -110,6 +110,21 @@ void uiClearGlass(UiRect r, int radius) {
   }
 }
 
+// Geglättete Linie mit runden Enden
+void uiLine(float x0, float y0, float x1, float y1, float width, uint32_t color) {
+  float dx = x1 - x0, dy = y1 - y0, square = dx * dx + dy * dy, half = width / 2;
+  color = tone(color);
+  int right = ceilf(max(x0, x1) + half), bottom = ceilf(max(y0, y1) + half);
+  for (int y = floorf(min(y0, y1) - half); y <= bottom; y++) {
+    for (int x = floorf(min(x0, x1) - half); x <= right; x++) {
+      float t = square > 0 ? constrain(((x - x0) * dx + (y - y0) * dy) / square, 0.0f, 1.0f) : 0;
+      float ex = x - x0 - t * dx, ey = y - y0 - t * dy;
+      float c = half + 0.5f - sqrtf(ex * ex + ey * ey);
+      if (c > 0) blend(x, y, color, min(255, (int)(c * 255)));
+    }
+  }
+}
+
 // Kleiner Pfeil (Windrichtung), geglättet über 4x4 Teilpixel
 void uiArrow(int cx, int cy, float degrees, uint32_t color, int alpha) {
   float s = sinf(degrees * DEG_TO_RAD), c = cosf(degrees * DEG_TO_RAD);

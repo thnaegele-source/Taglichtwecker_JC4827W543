@@ -1,6 +1,7 @@
 #include "Global.h"
 #include "Ui.h"
 #include "Weather.h"
+#include "HomeAssistant.h"
 
 // Grund des letzten Neustarts als Klartext (Diagnose)
 const char *resetReasonText() {
@@ -164,6 +165,7 @@ void setup() {
   setBacklight(true);
   loadNightlightSettings();
   weatherLoadPlace();
+  haLoad();
   
   // ======================================
   // WIFI AUTO-CONNECT (SICHER)
@@ -283,6 +285,7 @@ void loop() {
   autoSaveSettings();
   updateWiFiBackground();
   updateWeather();
+  updateHomeAssistant();
   checkAlarmTrigger();
   checkSunsetTrigger();
   
@@ -297,7 +300,10 @@ void loop() {
   }
   
   // Auto-Rückkehr zum Hauptbildschirm
-  if (currentScreen != SCREEN_MAIN && millis() - lastScreenTime > AUTO_BACK_DELAY) {
+  unsigned long backDelay = AUTO_BACK_DELAY;
+  if (currentScreen == SCREEN_FORECAST || currentScreen == SCREEN_STATION) backDelay = 60000;  // Zeit zum Ablesen
+  if (currentScreen == SCREEN_HA) backDelay = 15 * 60000UL;                                    // Einrichtung im Browser
+  if (currentScreen != SCREEN_MAIN && millis() - lastScreenTime > backDelay) {
     currentScreen = SCREEN_MAIN;
     drawMainScreen();
   }

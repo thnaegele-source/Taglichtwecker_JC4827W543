@@ -75,6 +75,9 @@
 #define SCREEN_WEATHER 13
 #define SCREEN_WEATHER_SEARCH 14
 #define SCREEN_WEATHER_PLACES 15
+#define SCREEN_FORECAST 16   // Übersicht mit Wetterstation
+#define SCREEN_STATION 17    // Verlauf der Wetterstation
+#define SCREEN_HA 18
 
 // ======================================
 // OBJEKTE
@@ -239,6 +242,13 @@ void drawWeatherPlacesScreen();
 void handleWeatherButtons(int x, int y);
 void handleWeatherPlacesButtons(int x, int y);
 void updateWeather();
+void drawForecastScreen();
+void drawStationScreen();
+void drawHaScreen();
+void handleForecastButtons(int x, int y);
+void handleStationButtons(int x, int y);
+void openStation();
+void updateHomeAssistant();
 
 void updateWiFiBackground();
 uint32_t germanTimeFromUtc(uint32_t utc);

@@ -313,3 +313,11 @@ bool weatherToday(const DateTime &now, WeatherPart parts[WEATHER_PARTS]) {
   parts[PART_TOMORROW].low = whole.low;
   return true;
 }
+
+bool weatherHour(const DateTime &now, int offset, WeatherHour &hour) {
+  if (!firstDay) return false;
+  long h = ((long)(now.unixtime() / 86400UL) - (long)firstDay) * 24 + now.hour() + offset;
+  if (h < 0 || h >= WEATHER_HOURS || hourTemp[h] == NO_VALUE || hourCode[h] == NO_VALUE) return false;
+  hour = {kindFromCode(hourCode[h]), hourTemp[h], max<int>(0, hourRain[h])};
+  return true;
+}

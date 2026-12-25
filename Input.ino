@@ -1,5 +1,6 @@
 #include "Global.h"
 #include "Ui.h"
+#include "HomeAssistant.h"
 
 // ======================================
 // TOUCH-AUSWERTUNG
@@ -10,8 +11,14 @@
 
 static void handleSwipe(int deltaX, int deltaY) {
   if (abs(deltaX) > abs(deltaY)) {
-    if (deltaX > 0) goBack();
-    else if (currentScreen == SCREEN_MAIN) openScreen(SCREEN_MENU_LIST);
+    if (currentScreen == SCREEN_MAIN) openScreen(deltaX > 0 ? SCREEN_FORECAST : SCREEN_MENU_LIST);
+    else if (deltaX > 0) goBack();
+    else if (currentScreen == SCREEN_FORECAST) openScreen(SCREEN_MAIN);  // Weg zurück wie beim Blättern
+  } else if (currentScreen == SCREEN_FORECAST && deltaY < 0) {
+    if (haConfigured()) openStation();
+    else openScreen(SCREEN_HA);
+  } else if (currentScreen == SCREEN_STATION && deltaY > 0) {
+    goBack();
   } else if (currentScreen == SCREEN_WIFI_LIST) {
     scrollWiFiList(deltaY < 0 ? 3 : -3);
   }
@@ -35,6 +42,8 @@ static void handleTap(int x, int y) {
     case SCREEN_WIFI_LIST:     handleWiFiListButtons(x, y); break;
     case SCREEN_WEATHER_SEARCH:
     case SCREEN_WIFI_KEYBOARD: handleWiFiKeyboardButtons(x, y); break;
+    case SCREEN_FORECAST:      handleForecastButtons(x, y); break;
+    case SCREEN_STATION:       handleStationButtons(x, y); break;
     case SCREEN_WEATHER:       handleWeatherButtons(x, y); break;
     case SCREEN_WEATHER_PLACES: handleWeatherPlacesButtons(x, y); break;
   }

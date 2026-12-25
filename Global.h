@@ -242,6 +242,8 @@ void drawWeatherPlacesScreen();
 void handleWeatherButtons(int x, int y);
 void handleWeatherPlacesButtons(int x, int y);
 void updateWeather();
+void openWeather(bool tomorrow);
+bool swipeWeather(bool forward);
 void drawForecastScreen();
 void drawStationScreen();
 void drawHaScreen();

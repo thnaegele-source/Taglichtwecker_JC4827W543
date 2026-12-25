@@ -116,7 +116,11 @@ void haServerRun(bool active) {
     });
     server->on("/sensoren", HTTP_POST, []() {
       std::string entities[ST_COUNT];
-      for (int i = 0; i < ST_COUNT; i++) entities[i] = server->arg(String("e") + i).c_str();
+      for (int i = 0; i < ST_COUNT; i++) {
+        String own = server->arg(String("m") + i);  // Von Hand eingetragen geht vor
+        own.trim();
+        entities[i] = own.length() ? own.c_str() : server->arg(String("e") + i).c_str();
+      }
       haSaveSensors(entities);
       redirectHome();
     });

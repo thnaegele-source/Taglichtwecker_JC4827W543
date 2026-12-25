@@ -11,9 +11,13 @@ struct WeatherPart {
   WeatherKind kind;
   int temp;    // Höchstwert, nachts Tiefstwert in °C
   int low;     // Tiefstwert
+  int feels;   // Gefühlte Temperatur, passend zu temp
   int rain;    // Höchste Regenwahrscheinlichkeit in %
   int wind;    // Stärkster Wind in km/h
   int windFrom; // Richtung, aus der er kommt, in Grad (0 = Nord)
+  int gust;    // Stärkste Böe in km/h
+  int amount;  // Niederschlag in Zehntel mm
+  int humidity; // Mittlere Luftfeuchte in %
   bool past;   // Tagesabschnitt ist schon vorbei
 };
 
@@ -21,6 +25,11 @@ struct WeatherPart {
 #define WEATHER_PARTS 5
 #define PART_NIGHT 3
 #define PART_TOMORROW 4
+
+struct WeatherSun {
+  int sunrise, sunset;  // Minuten nach Mitternacht, -1 = unbekannt
+  int uv;               // Höchster UV-Index in Zehnteln, -1 = unbekannt
+};
 
 struct WeatherHour {
   WeatherKind kind;
@@ -48,6 +57,7 @@ void weatherSearchPlace(const String &query);
 bool weatherUpdate();                                         // In loop(): true = neu zeichnen
 bool weatherToday(const DateTime &now, WeatherPart parts[WEATHER_PARTS]); // false = keine Daten
 
+bool weatherDay(const DateTime &now, bool tomorrow, WeatherPart parts[4], WeatherSun &sun);  // Früh bis Nacht eines Tages
 bool weatherHour(const DateTime &now, int offset, WeatherHour &hour);  // Vorhersage für offset Stunden nach jetzt
 
 // Webabruf in eigenem Task (WeatherHttp.cpp), damit die Bedienung nie wartet

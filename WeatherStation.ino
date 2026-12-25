@@ -149,7 +149,7 @@ void handleForecastButtons(int x, int y) {
     if (haConfigured()) openStation();
     else openScreen(SCREEN_HA);
   }
-  else if (forecastPanel.contains(x, y)) openScreen(SCREEN_WEATHER);
+  else if (forecastPanel.contains(x, y)) openWeather(false);
 }
 
 // ======================================

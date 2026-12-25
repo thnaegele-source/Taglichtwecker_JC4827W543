@@ -21,6 +21,7 @@ static std::string haList;                 // Sensorliste für die Einrichtung: 
 static bool listWanted = false, valuesWanted = false, historyWanted = false;
 static enum { HA_JOB_NONE, HA_JOB_LIST, HA_JOB_VALUES, HA_JOB_HISTORY } haJob = HA_JOB_NONE;
 static HistoryParser parser;
+static float pressureScale = 1;            // Der Verlauf kommt in der Einheit des Sensors
 
 // ======================================
 // EINSTELLUNGEN
@@ -87,7 +88,8 @@ void haSaveAccess(const char *url, const char *token) {
 }
 
 static bool validEntity(const std::string &id) {
-  if (id.compare(0, 7, "sensor.") != 0 || id.size() > 200) return false;
+  if (id.size() > 200) return false;
+  if (id.compare(0, 7, "sensor.") && id.compare(0, 7, "number.") && id.compare(0, 13, "input_number.")) return false;
   for (char c : id) {
     if (!isalnum((uint8_t)c) && c != '_' && c != '.') return false;
   }
@@ -136,13 +138,25 @@ static std::vector<SensorLine> readList() {
   return out;
 }
 
+// Umrechnung in hPa, 0 = keine Druckeinheit
+static float pressureFactor(const std::string &unit) {
+  if (unit == "hPa" || unit == "mbar") return 1;
+  if (unit == "Pa") return 0.01f;
+  if (unit == "kPa") return 10;
+  if (unit == "bar") return 1000;
+  if (unit == "mmHg") return 1.33322f;
+  if (unit == "inHg") return 33.8639f;
+  if (unit == "psi") return 68.9476f;
+  return 0;
+}
+
 static bool suits(const SensorLine &s, int value) {
   auto kind = [&](const char *k) { return s.kind == k; };
   auto unit = [&](const char *u) { return s.unit == u; };
   switch (value) {
     case ST_TEMP:     return kind("temperature");
     case ST_HUMIDITY: return kind("humidity");
-    case ST_PRESSURE: return kind("atmospheric_pressure") || (kind("pressure") && (unit("hPa") || unit("mbar") || unit("inHg")));
+    case ST_PRESSURE: return kind("atmospheric_pressure") || kind("pressure") || pressureFactor(s.unit) > 0;
     case ST_WIND:
     case ST_GUST:     return kind("wind_speed") || (s.kind.empty() && (unit("km/h") || unit("m/s")));
     case ST_WINDDIR:  return kind("wind_direction") || (s.kind.empty() && unit("°"));
@@ -176,7 +190,10 @@ static int score(const SensorLine &s, int value) {
     if (containsAny(t, {"daily", "today", "heute", "tag"})) points += 3;
     if (containsAny(t, {"week", "month", "year", "woche", "monat", "jahr", "total"})) points -= 2;
   }
-  if (value == ST_PRESSURE && containsAny(t, {"relative", "relativ", "sea"})) points += 1;
+  if (value == ST_PRESSURE) {
+    if (containsAny(t, {"relative", "relativ", "sea", "luftdruck", "barom"})) points += 2;
+    if (s.unit == "bar" || s.unit == "psi") points -= 5;  // Eher Heizung oder Wasser
+  }
   if (value == ST_WINDDIR && containsAny(t, {"wind"})) points += 3;
   if (value > ST_HUMIDITY) points += 1;  // Solche Sensoren hat fast nur eine Wetterstation
   return points;
@@ -207,7 +224,7 @@ std::string haSetupPage() {
     "background:#101828;color:#eef}h1{font-size:1.4rem}h2{font-size:1.1rem;margin-top:2rem}label{display:block;margin:.8rem 0 .2rem}"
     "input,select,button{font:inherit;width:100%;box-sizing:border-box;padding:.6rem;border-radius:.6rem;border:1px solid #456;"
     "background:#1c2840;color:#fff}button{background:#3d8bff;border:0;margin-top:1.2rem;font-weight:600}"
-    ".m{padding:.6rem .8rem;border-radius:.6rem;background:#243352}small{color:#abc}</style>"
+    ".m{padding:.6rem .8rem;border-radius:.6rem;background:#243352}small{color:#abc}summary{margin-top:1.5rem}</style>"
     "<h1>Wetterstation aus Home Assistant</h1>";
   switch (haStatus) {
     case HA_OK:          p += haConfigured() ? "<p class=m>✓ Verbunden. Die Werte erscheinen auf dem Wecker.</p>" : "<p class=m>✓ Verbunden. Jetzt unten die Sensoren wählen und speichern.</p>"; break;
@@ -249,7 +266,10 @@ std::string haSetupPage() {
       if (!found) p += "<option value=" + chosen + " selected>" + chosen;
       p += "</select>";
     }
-    p += "<button>Speichern</button></form>";
+    p += "<details><summary>Sensor nicht in der Liste?</summary><small>Entitäts-ID aus Home Assistant eintragen, z. B. "
+         "sensor.wetterstation_luftdruck. Sie steht dort beim Sensor unter dem Zahnrad.</small>";
+    for (int v = 0; v < ST_COUNT; v++) p += std::string("<label>") + stationTitles[v] + "</label><input name=m" + std::to_string(v) + " autocapitalize=off>";
+    p += "</details><button>Speichern</button></form>";
   } else if (haStatus == HA_OK) {
     p += "<p class=m>Es wurden keine passenden Sensoren gefunden.</p>";
   }
@@ -388,10 +408,10 @@ static void startTemplate(const std::string &text) {
 static void startList() {
   haJob = HA_JOB_LIST;
   startTemplate(
-    "{% for s in states.sensor %}{% set c = s.attributes.device_class|default('',true) %}"
+    "{% for s in states if s.domain in ['sensor','number','input_number'] %}{% set c = s.attributes.device_class|default('',true) %}"
     "{% set u = s.attributes.unit_of_measurement|default('',true) %}"
     "{% if c in ['temperature','humidity','atmospheric_pressure','pressure','wind_speed','wind_direction','precipitation',"
-    "'precipitation_intensity','irradiance','illuminance'] or u in ['°','UV index','km/h','m/s','mm','mm/h','W/m²'] or 'uv' in s.entity_id %}"
+    "'precipitation_intensity','irradiance','illuminance'] or u in ['°','UV index','km/h','m/s','mm','mm/h','W/m²','hPa','mbar','Pa','kPa','bar','mmHg','inHg','psi'] or 'uv' in s.entity_id %}"
     "{{ s.entity_id }}|{{ c }}|{{ u }}|{{ s.state }}|{{ s.name }}\\n{% endif %}{% endfor %}");
 }
 
@@ -435,6 +455,14 @@ static bool readValues(const std::string &body) {
     float v = strtof(line.c_str(), &stop);
     if (stop != line.c_str() && *stop == '|') stationValue[i] = v;
     stationUnit[i] = line.substr(bar + 1);
+    if (i == ST_PRESSURE) {
+      float factor = pressureFactor(stationUnit[i]);
+      if (factor > 0) {
+        stationValue[i] *= factor;
+        stationUnit[i] = "hPa";
+        pressureScale = factor;
+      }
+    }
   }
   return body.compare(p, 4, "ENDE") == 0;
 }
@@ -462,6 +490,9 @@ bool haUpdate(bool visible) {
       lastHistory = millis();
       if (code == 200 && parser.complete) {
         parser.finish(historyData);
+        if (historyValue == ST_PRESSURE) {
+          for (float &v : historyData) v *= pressureScale;
+        }
         historyState = HISTORY_READY;
       } else if (historyState == HISTORY_LOADING) {
         historyState = HISTORY_FAILED;

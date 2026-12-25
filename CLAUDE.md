@@ -32,7 +32,8 @@
 > - Wetter: `Weather.cpp` (Open-Meteo, Ort in `Preferences` Namespace `weather`, stündlich, Tagesabschnitte),
 >   `WeatherHttp.cpp` (HTTPS in eigenem Task), `WeatherScreen.ino` (Leiste und Bildschirme). Die Tastatur in `WiFi.ino` dient auch der Ortssuche.
 >   Windpfeil zeigt, wohin der Wind weht; der Text nennt die Herkunft. `uiClearGlass()` = klares Glas, `uiGlass()` = Milchglas.
->   Abschnitte: Früh, Mittag, Abend, Nacht (heute) und „Morgen" = ganzer Folgetag.
+>   Abschnitte: Früh, Mittag, Abend, Nacht (heute) und „Morgen" = ganzer Folgetag. Der Wetterbildschirm zeigt sie ausführlich
+>   für heute oder morgen (`weatherDay()`); zurück geht es dorthin, wo er geöffnet wurde (`weatherFrom`).
 > - Wetterstation aus Home Assistant (REST, kein MQTT): `HomeAssistant.cpp` (Abrufe, Sensorzuordnung, Einrichtungsseite, `HistoryParser`),
 >   `HaNet.cpp` (HTTP in eigenem Task, Webserver nur solange `SCREEN_HA` offen ist), `WeatherStation.ino` (Bildschirme).
 >   Hauptbildschirm nach rechts wischen = Übersicht, dort nach oben = Verlauf (6 h, 24 h, 7 Tage). Adresse, Token und Sensoren liegen

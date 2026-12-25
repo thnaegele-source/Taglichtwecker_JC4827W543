@@ -86,7 +86,7 @@ void handleMainButtons(int x, int y) {
     return;
   }
   if (weatherStripHit(x, y)) {
-    openScreen(SCREEN_WEATHER);
+    openWeather(x >= 371);  // Rechte Spalte = morgen
     return;
   }
   if (cardAlarm.contains(x, y)) {

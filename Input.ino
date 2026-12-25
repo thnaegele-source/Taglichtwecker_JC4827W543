@@ -12,6 +12,7 @@
 static void handleSwipe(int deltaX, int deltaY) {
   if (abs(deltaX) > abs(deltaY)) {
     if (currentScreen == SCREEN_MAIN) openScreen(deltaX > 0 ? SCREEN_FORECAST : SCREEN_MENU_LIST);
+    else if (currentScreen == SCREEN_WEATHER && swipeWeather(deltaX < 0)) return;
     else if (deltaX > 0) goBack();
     else if (currentScreen == SCREEN_FORECAST) openScreen(SCREEN_MAIN);  // Weg zurück wie beim Blättern
   } else if (currentScreen == SCREEN_FORECAST && deltaY < 0) {

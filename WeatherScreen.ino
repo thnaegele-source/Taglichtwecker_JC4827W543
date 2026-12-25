@@ -77,7 +77,10 @@ static bool weatherStripHit(int x, int y) {
 // ======================================
 // WETTERBILDSCHIRM
 // ======================================
-static const UiRect weatherSwitchRow = {12, 208, 456, 56};
+static const UiRect weatherSwitchArea = {316, 210, 152, 56};
+static bool weatherShowTomorrow = false;
+
+static UiRect weatherTab(int i) { return {(int16_t)(140 + i * 100), 7, 100, 38}; }
 
 static String moonText(const DateTime &now) {
   float phase = moonPhase(now);
@@ -101,45 +104,91 @@ void drawWeatherScreen() {
     return;
   }
 
+  WeatherSun sun;
+  weatherDay(now, weatherShowTomorrow, parts, sun);
+
   uiBegin(false);
   uiHeader("");
-  int width = min(uiTextWidth(fontTitle, weatherPlace.name.c_str()), 320);
-  uiTextFit(fontTitle, 240 - width / 2, 34, 320, weatherPlace.name.c_str());
+  uiGlass({140, 7, 200, 38}, 19);
+  for (int i = 0; i < 2; i++) {
+    UiRect r = weatherTab(i);
+    if (i == weatherShowTomorrow) uiFill({(int16_t)(r.x + 3), (int16_t)(r.y + 3), (int16_t)(r.w - 6), 32}, 16, 0xFFFFFF, 90);
+    uiText(fontBody, r.x + r.w / 2, 32, i ? "Morgen" : "Heute", UI_TEXT, UI_CENTER);
+  }
   uiGlass({432, 7, 38, 38}, 19);
   uiIcon(iconSmall, 451, 26, ICON_LOCATION_ON);
 
-  for (int i = 0; i < WEATHER_PARTS; i++) {
-    UiRect r = {(int16_t)(12 + i * 185 / 2), 54, 86, 148};
-    int cx = r.x + r.w / 2, alpha = parts[i].past ? 165 : 255;
+  for (int i = 0; i < 4; i++) {
+    const WeatherPart &p = parts[i];
+    UiRect r = {(int16_t)(12 + i * 115), 52, 111, 152};
+    int cx = r.x + r.w / 2, alpha = p.past ? 165 : 255;
     uiClearGlass(r, 18);
-    shadowText(fontSmall, cx, r.y + 20, partNames[i], UI_TEXT, UI_CENTER, alpha);
-    drawWeatherIcon(iconLarge, cx, r.y + 46, parts[i].kind, i == PART_NIGHT, alpha);
-    String temp = String(parts[i].temp) + "°";
-    if (i == PART_TOMORROW) {
-      temp += (" / " + String(parts[i].low) + "°").c_str();
-      const UiFont &font = uiTextWidth(fontBody, temp.c_str()) <= 78 ? fontBody : fontSmall;
-      shadowText(font, cx + 2, r.y + 88, temp.c_str(), UI_TEXT, UI_CENTER);
-    } else {
-      shadowText(fontTitle, cx + 3, r.y + 89, temp.c_str(), UI_TEXT, UI_CENTER, alpha);
+    shadowText(fontSmall, cx, r.y + 18, partNames[i], UI_TEXT, UI_CENTER, alpha);
+    drawWeatherIcon(iconLarge, r.x + 28, r.y + 41, p.kind, i == PART_NIGHT, alpha);
+    String temp = String(p.temp) + "°";
+    shadowText(fontTitle, r.x + 80, r.y + 49, temp.c_str(), UI_TEXT, UI_CENTER, alpha);
+    String feels = String("gefühlt ") + String(p.feels) + "°";
+    shadowText(fontSmall, cx, r.y + 74, feels.c_str(), UI_TEXT, UI_CENTER, alpha);
+
+    int x = r.x + 12, tx = r.x + 22, room = 86;
+    String rain = String(p.rain) + "%";
+    if (p.amount) {  // Ab 10 mm ohne Nachkommastelle
+      String amount = p.amount < 100 ? String(p.amount / 10) + "," + String(p.amount % 10) : String((p.amount + 5) / 10);
+      amount += " mm";
+      String both = rain + " " + amount;
+      rain = uiTextWidth(fontSmall, both.c_str()) <= room ? both : amount;
     }
-    String rain = String(parts[i].rain) + " %";
-    int w = uiTextWidth(fontSmall, rain.c_str());
-    uiIcon(iconSmall, cx - w / 2 - 4, r.y + 102, ICON_WATER_DROP, 0x7CC0FF, alpha);
-    shadowText(fontSmall, cx - w / 2 + 8, r.y + 107, rain.c_str(), UI_TEXT, UI_LEFT, alpha);
-    const char *from = windName(parts[i].windFrom);
-    w = uiTextWidth(fontSmall, from);
-    uiArrow(cx - w / 2 - 3, r.y + 119, parts[i].windFrom + 180, UI_TEXT, alpha);
-    shadowText(fontSmall, cx - w / 2 + 8, r.y + 124, from, UI_TEXT, UI_LEFT, alpha);
-    String wind = String(parts[i].wind) + " km/h";
-    shadowText(fontSmall, cx, r.y + 141, wind.c_str(), UI_TEXT, UI_CENTER, alpha);
+    uiIcon(iconSmall, x, r.y + 89, ICON_WATER_DROP, 0x7CC0FF, alpha);
+    shadowText(fontSmall, tx, r.y + 94, rain.c_str(), UI_TEXT, UI_LEFT, alpha);
+    String wind = String(windName(p.windFrom)) + " " + String(p.wind) + " km/h";
+    if (uiTextWidth(fontSmall, wind.c_str()) > room) wind = String(p.wind) + " km/h";  // Der Pfeil zeigt die Richtung
+    uiArrow(x, r.y + 107, p.windFrom + 180, UI_TEXT, alpha);
+    shadowText(fontSmall, tx, r.y + 112, wind.c_str(), UI_TEXT, UI_LEFT, alpha);
+    String gust = String("Böen ") + String(p.gust);
+    uiIcon(iconSmall, x, r.y + 125, ICON_AIR, 0x9CD0FF, alpha);
+    shadowText(fontSmall, tx, r.y + 130, gust.c_str(), UI_TEXT, UI_LEFT, alpha);
+    String humidity = String(p.humidity) + " %";
+    uiIcon(iconSmall, x, r.y + 141, ICON_HUMIDITY_PERCENTAGE, 0x9CD0FF, alpha);
+    shadowText(fontSmall, tx, r.y + 146, humidity.c_str(), UI_TEXT, UI_LEFT, alpha);
   }
 
-  uiClearGlass(weatherSwitchRow, 20);
-  shadowText(fontBody, 30, 232, "Auf dem Startbildschirm zeigen");
-  String info = moonText(now) + "  •  Daten: Open-Meteo.com";
-  shadowText(fontSmall, 30, 252, info.c_str(), UI_TEXT);
-  uiSwitch(displaySettings.weatherOnMain, UI_GREEN, 220, 400);
+  uiClearGlass({12, 210, 456, 56}, 20);
+  String line;
+  if (sun.sunrise >= 0 && sun.sunset >= 0) {
+    char text[32];
+    snprintf(text, sizeof(text), "Sonne %d:%02d–%d:%02d", sun.sunrise / 60, sun.sunrise % 60, sun.sunset / 60, sun.sunset % 60);
+    line += text;
+  }
+  if (sun.uv >= 0) {
+    if (line.length()) line += "  •  ";
+    line += "UV ";
+    line += String(sun.uv / 10).c_str();
+    line += ",";
+    line += String(sun.uv % 10).c_str();
+  }
+  shadowText(fontSmall, 26, 227, line.c_str());
+  String moon = moonText(weatherShowTomorrow ? DateTime(now.unixtime() + 86400UL) : now);
+  shadowText(fontSmall, 26, 243, moon.c_str());
+  int nameWidth = min(uiTextWidth(fontSmall, weatherPlace.name.c_str()), 130);
+  uiTextFit(fontSmall, 26, 259, 130, weatherPlace.name.c_str());
+  shadowText(fontSmall, 26 + nameWidth, 259, "  •  Open-Meteo.com");
+  shadowText(fontSmall, 392, 234, "Auf Start-", UI_TEXT, UI_RIGHT);
+  shadowText(fontSmall, 392, 251, "bildschirm", UI_TEXT, UI_RIGHT);
+  uiSwitch(displaySettings.weatherOnMain, UI_GREEN, 222, 400);
   uiEnd();
+}
+
+void openWeather(bool tomorrow) {
+  weatherShowTomorrow = tomorrow;
+  openScreen(SCREEN_WEATHER);
+}
+
+// Wischen zwischen heute und morgen. false = dort geht es nicht weiter
+bool swipeWeather(bool forward) {
+  WeatherPart parts[WEATHER_PARTS];
+  if (weatherShowTomorrow == forward || !weatherToday(getCurrentTime(), parts)) return false;
+  openWeather(forward);
+  return true;
 }
 
 static void openPlaceSearch() {
@@ -154,7 +203,9 @@ void handleWeatherButtons(int x, int y) {
   bool shown = weatherPlace.name.length() && weatherToday(getCurrentTime(), parts);
   if (weatherPlace.name.length() == 0 || !shown || uiHeaderAction.contains(x, y)) {
     openPlaceSearch();
-  } else if (weatherSwitchRow.contains(x, y)) {
+  } else if (y < 50 && (weatherTab(0).contains(x, 10) || weatherTab(1).contains(x, 10))) {
+    openWeather(weatherTab(1).contains(x, 10));
+  } else if (weatherSwitchArea.contains(x, y)) {
     displaySettings.weatherOnMain = !displaySettings.weatherOnMain;
     drawWeatherScreen();
   }
@@ -195,7 +246,7 @@ void handleWeatherPlacesButtons(int x, int y) {
   for (int i = 0; i < weatherResultCount; i++) {
     if (!placeRow(i).contains(x, y)) continue;
     weatherSelectPlace(weatherResults[i]);
-    openScreen(SCREEN_WEATHER);
+    openWeather(false);
     return;
   }
 }

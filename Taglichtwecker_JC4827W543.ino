@@ -301,7 +301,7 @@ void loop() {
   
   // Auto-Rückkehr zum Hauptbildschirm
   unsigned long backDelay = AUTO_BACK_DELAY;
-  if (currentScreen == SCREEN_FORECAST || currentScreen == SCREEN_STATION) backDelay = 60000;  // Zeit zum Ablesen
+  if (currentScreen == SCREEN_FORECAST || currentScreen == SCREEN_STATION || currentScreen == SCREEN_WEATHER) backDelay = 60000;  // Zeit zum Ablesen
   if (currentScreen == SCREEN_HA) backDelay = 15 * 60000UL;                                    // Einrichtung im Browser
   if (currentScreen != SCREEN_MAIN && millis() - lastScreenTime > backDelay) {
     currentScreen = SCREEN_MAIN;

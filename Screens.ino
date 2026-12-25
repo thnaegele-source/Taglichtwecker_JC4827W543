@@ -52,6 +52,8 @@ void handleMenuButtons(int x, int y) {
     if (menuTiles[i].screen == SCREEN_WIFI_LIST) {
       currentScreen = SCREEN_WIFI_LIST;
       scanWiFiNetworks();
+    } else if (menuTiles[i].screen == SCREEN_WEATHER) {
+      openWeather(false);
     } else {
       openScreen(menuTiles[i].screen);
     }
@@ -373,7 +375,12 @@ void drawCurrentScreen() {
   }
 }
 
+static int weatherFrom = SCREEN_MAIN;  // Von wo das Wetter geöffnet wurde, dorthin geht es zurück
+
 void openScreen(int screen) {
+  if (screen == SCREEN_WEATHER && (currentScreen == SCREEN_MAIN || currentScreen == SCREEN_MENU_LIST || currentScreen == SCREEN_FORECAST)) {
+    weatherFrom = currentScreen;
+  }
   currentScreen = screen;
   drawCurrentScreen();
 }
@@ -384,6 +391,7 @@ void goBack() {
     case SCREEN_FORECAST:
     case SCREEN_MENU_LIST:     openScreen(SCREEN_MAIN); break;
     case SCREEN_STATION:       openScreen(SCREEN_FORECAST); break;
+    case SCREEN_WEATHER:       openScreen(weatherFrom); break;
     case SCREEN_WIFI_KEYBOARD:
     case SCREEN_WIFI_STATUS:   openScreen(SCREEN_WIFI_LIST); break;
     case SCREEN_WEATHER_SEARCH: openScreen(SCREEN_WEATHER); break;

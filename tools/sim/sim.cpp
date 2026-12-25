@@ -38,28 +38,38 @@ int httpPoll(String &body) {
     return 1;
   }
   std::string j = "{\"hourly_units\":{\"time\":\"iso8601\",\"temperature_2m\":\"°C\"},\"hourly\":{\"time\":[\"2026-12-22T00:00\"],\"temperature_2m\":[";
-  static const int code[] = {0, 2, 63, 0, 71, 3, 95, 45, 0, 1, 2, 3};
-  for (int h = 0; h < 72; h++) j += (h ? "," : "") + (h == 7 ? std::string("null") : std::to_string(((h + 18) % 24) / 2.0 - 3.6));
+  static const int code[] = {0, 2, 63, 0, 71, 3, 95, 45, 0, 1, 2, 3, 0, 0, 0, 0};
+  for (int h = 0; h < 96; h++) j += (h ? "," : "") + (h == 7 ? std::string("null") : std::to_string(((h + 18) % 24) / 2.0 - 3.6));
   j += "],\"weather_code\":[";
-  for (int h = 0; h < 72; h++) j += (h ? "," : "") + std::to_string(code[h / 6]);
+  for (int h = 0; h < 96; h++) j += (h ? "," : "") + std::to_string(code[h / 6]);
   j += "],\"precipitation_probability\":[";
-  for (int h = 0; h < 72; h++) j += (h ? "," : "") + std::to_string(h / 6 == 2 ? 80 : 5);
+  for (int h = 0; h < 96; h++) j += (h ? "," : "") + std::to_string(h / 6 == 2 ? 80 : 5);
   j += "],\"wind_speed_10m\":[";
-  for (int h = 0; h < 72; h++) j += (h ? "," : "") + std::to_string(4.4 + h % 24 * 1.5);
+  for (int h = 0; h < 96; h++) j += (h ? "," : "") + std::to_string(4.4 + h % 24 * 1.5);
   j += "],\"wind_direction_10m\":[";
-  for (int h = 0; h < 72; h++) j += (h ? "," : "") + std::to_string(h * 15 % 360);
+  for (int h = 0; h < 96; h++) j += (h ? "," : "") + std::to_string(h * 15 % 360);
+  auto more = [&](const char *key, auto value) {
+    j += std::string("],\"") + key + "\":[";
+    for (int h = 0; h < 96; h++) j += (h ? "," : "") + std::to_string(value(h));
+  };
+  more("apparent_temperature", [](int h) { return ((h + 18) % 24) / 2.0 - 7.6; });
+  more("wind_gusts_10m", [](int h) { return 9.4 + h % 24 * 2.5; });
+  more("precipitation", [](int h) { return h / 6 == 2 ? 0.4 : 0.0; });
+  more("relative_humidity_2m", [](int h) { return 60 + h % 24; });
+  static const char *daily = "]},\"daily_units\":{\"sunrise\":\"iso8601\"},\"daily\":{\"time\":[\"2026-12-22\"],\"sunrise\":[\"2026-12-22T08:01\",\"2026-12-23T08:02\",\"2026-12-24T08:02\",\"2026-12-25T08:03\"],"
+    "\"sunset\":[\"2026-12-22T16:23\",\"2026-12-23T16:24\",\"2026-12-24T16:24\",\"2026-12-25T16:25\"],\"uv_index_max\":[0.85,1.1,null,0.3";
   if (httpExtreme) {  // Längste mögliche Texte
     j = "{\"hourly\":{\"time\":[\"2026-12-22T00:00\"]";
-    const char *keys[] = {"temperature_2m", "weather_code", "precipitation_probability", "wind_speed_10m", "wind_direction_10m"};
-    const int values[] = {-20, 73, 100, 128, 315};
-    for (int k = 0; k < 5; k++) {
+    const char *keys[] = {"temperature_2m", "weather_code", "precipitation_probability", "wind_speed_10m", "wind_direction_10m", "apparent_temperature", "wind_gusts_10m", "precipitation", "relative_humidity_2m"};
+    const int values[] = {-20, 73, 100, 128, 315, -28, 155, 22, 100};
+    for (int k = 0; k < 9; k++) {
       j += std::string(",\"") + keys[k] + "\":[";
-      for (int h = 0; h < 72; h++) j += (h ? "," : "") + std::to_string(values[k]);
+      for (int h = 0; h < 96; h++) j += (h ? "," : "") + std::to_string(values[k]);
       j += "]";
     }
-    j += "}}"; body = j.c_str(); return 1;
+    j.pop_back(); body = (j + daily + "]}}").c_str(); return 1;
   }
-  body = (j + "]}}").c_str();
+  body = (j + daily + "]}}").c_str();
   return 1;
 }
 
@@ -77,10 +87,10 @@ void haHttpStart(const std::string &url, const std::string &token, const std::st
     f = popen(cmd.c_str(), "r"); char b[777]; size_t n; while ((n = fread(b, 1, sizeof(b), f))) haAnswer.append(b, n); pclose(f);
     haCode = atoi(haAnswer.substr(haAnswer.size() - 3).c_str()); haAnswer.resize(haAnswer.size() - 3);
   } else if (haCode != 200) {
-  } else if (strstr(body.c_str(), "states.sensor")) {
+  } else if (strstr(body.c_str(), "s.entity_id")) {
     haAnswer = "sensor.wohnzimmer|temperature|°C|21.5|Wohnzimmer <b>\nsensor.ws_temp|temperature|°C|-4.6|Wetterstation Außen\n"
       "sensor.ws_hum|humidity|%|87|Wetterstation Feuchte\nsensor.ws_wind|wind_speed|km/h|17.6|Wetterstation Wind\nsensor.ws_gust|wind_speed|km/h|104.2|Wetterstation Gust\n"
-      "sensor.ws_dir|wind_direction|°|228|Wetterstation Richtung\nsensor.ws_rain|precipitation|mm|12.4|Wetterstation Regen heute";
+      "sensor.ws_druck||mbar|1013|Shelly Wetterstation Luftdruck\nsensor.heizung|pressure|bar|1.6|Heizung Druck\nsensor.ws_dir|wind_direction|°|228|Wetterstation Richtung\nsensor.ws_rain|precipitation|mm|12.4|Wetterstation Regen heute";
   } else if (parser) {
     // Temperatur: Wert von vor dem Beginn, Ausfall, Zeitzone, verschachtelte Attribute
     uint32_t local = getCurrentTime().unixtime(), start = local - 3600 - historyRanges[historyRange].count * historyRanges[historyRange].step;
@@ -94,7 +104,7 @@ void haHttpStart(const std::string &url, const std::string &token, const std::st
     }
     haAnswer += "]]";
   } else {
-    haAnswer = "-4.6|°C\n87|%\n1013.24|hPa\n17.6|km/h\n104.2|km/h\n228|°\n12.4|mm\n0.0|mm/h\nunavailable|W/m²\n0.4|UV index\nENDE";
+    haAnswer = "-4.6|°C\n87|%\n101324|Pa\n17.6|km/h\n104.2|km/h\n228|°\n12.4|mm\n0.0|mm/h\nunavailable|W/m²\n0.4|UV index\nENDE";
   }
   if (parser) for (size_t i = 0; i < haAnswer.size(); i += 7) parser->feed(haAnswer.data() + i, min<size_t>(7, haAnswer.size() - i));
 }
@@ -211,10 +221,19 @@ int main() {
   tap(425, 230); assert(!sunriseRunning && !lightOn && rightStripOn && !leftStripOn);
   tap(333, 230); assert(sunsetRunning && !rightStripOn); tap(333, 230); assert(!sunsetRunning);
 
-  httpExtreme = true; weatherSelectPlace(weatherPlace); run(300); shot("29_haupt_extrem"); openScreen(SCREEN_WEATHER); shot("29_wetter_extrem");
-  httpExtreme = false; weatherSelectPlace(weatherPlace); run(300); goBack(); goBack();
+  httpExtreme = true; weatherSelectPlace(weatherPlace); run(300); shot("29_haupt_extrem"); openScreen(SCREEN_WEATHER); shot("29_wetter_extrem"); goBack(); assert(currentScreen == SCREEN_MAIN);
+  httpExtreme = false; weatherSelectPlace(weatherPlace); run(300);
   setCurrentTime(2026, 12, 22, 13, 5, 0);
-  tap(240, 160); assert(currentScreen == SCREEN_WEATHER); tap(430, 236); assert(!displaySettings.weatherOnMain); goBack(); goBack();
+  tap(240, 160); assert(currentScreen == SCREEN_WEATHER); tap(430, 236); assert(!displaySettings.weatherOnMain); shot("42_wetter_heute");
+  goBack(); assert(currentScreen == SCREEN_MAIN); displaySettings.weatherOnMain = true; drawCurrentScreen();
+  tap(420, 160); assert(currentScreen == SCREEN_WEATHER && weatherShowTomorrow); shot("43_wetter_morgen");
+  tap(190, 26); assert(!weatherShowTomorrow); tap(290, 26); assert(weatherShowTomorrow);
+  tap(450, 26); assert(currentScreen == SCREEN_WEATHER_SEARCH); goBack(); goBack(); assert(currentScreen == SCREEN_MAIN);
+  openScreen(SCREEN_MENU_LIST); tap(424, 100); assert(currentScreen == SCREEN_WEATHER && !weatherShowTomorrow); goBack(); assert(currentScreen == SCREEN_MENU_LIST); goBack();
+  WeatherSun sun; assert(weatherDay(getCurrentTime(), false, w, sun) && sun.sunrise == 481 && sun.sunset == 983 && sun.uv >= 8 && sun.uv <= 9);
+  assert(w[1].amount == 24 && w[1].gust == 52 && w[1].feels == -2 && w[0].amount == 0 && w[1].humidity == 75);
+  assert(weatherDay(getCurrentTime(), true, w, sun) && sun.uv == 11 && w[0].kind == WEATHER_CLOUDY && !w[0].past && w[3].kind == WEATHER_CLEAR);
+  displaySettings.weatherOnMain = false; drawCurrentScreen();
   tap(240, 160); assert(currentScreen == SCREEN_MAIN); displaySettings.weatherOnMain = true;
   before = httpRequests; run(3500000); assert(httpRequests == before); run(200000); assert(httpRequests == before + 1);  // Stündlich
   httpBroken = true; run(3700000); assert(weatherFailed && weatherToday(getCurrentTime(), w)); before = httpRequests; run(310000); assert(httpRequests == before + 1);
@@ -244,13 +263,13 @@ int main() {
   assert(haLastUrl == "http://192.168.1.5:8123/api/template" && haStatus == HA_OK);
   std::string page = haSetupPage();
   assert(page.find("abc") == std::string::npos || page.find("value='abc'") == std::string::npos);
-  assert(page.find("<b>") == std::string::npos && page.find("sensor.ws_temp selected") != std::string::npos && page.find("sensor.ws_gust selected") != std::string::npos);
+  assert(page.find("<b>") == std::string::npos && page.find("sensor.ws_temp selected") != std::string::npos && page.find("sensor.ws_gust selected") != std::string::npos && page.find("sensor.ws_druck selected") != std::string::npos);
   assert(page.find("sensor.wohnzimmer selected") == std::string::npos);
   haSaveAccess("http://boese.example", ""); assert(!haHasAccess()); haSaveAccess("192.168.1.5", "abc"); run(300);
   std::string sensors[ST_COUNT]; for (int i = 0; i < ST_COUNT; i++) sensors[i] = "sensor.s" + std::to_string(i);
   sensors[0] = "sensor.x') }}"; haSaveSensors(sensors); assert(!haHasValue(0));
   sensors[0] = "sensor.s0"; haSaveSensors(sensors); currentScreen = SCREEN_MAIN; run(300);
-  assert(stationValue[ST_TEMP] == -4.6f && stationValue[ST_UV] == 0.4f && isnan(stationValue[ST_SOLAR]) && stationUnit[ST_PRESSURE] == "hPa");
+  assert(stationValue[ST_TEMP] == -4.6f && stationValue[ST_UV] == 0.4f && isnan(stationValue[ST_SOLAR]) && stationUnit[ST_PRESSURE] == "hPa" && fabsf(stationValue[ST_PRESSURE] - 1013.24f) < 0.1f);
   swipe(100, 100, 300, 100); assert(currentScreen == SCREEN_FORECAST); shot("33_uebersicht");
   swipe(200, 220, 200, 80); assert(currentScreen == SCREEN_STATION); shot("34_verlauf_laden"); run(300); assert(historyState == HISTORY_READY); shot("35_verlauf_24h");
   assert(fabsf(historyData[0] + 2) < 0.1f && fabsf(historyData[50] - historyData[49]) < 0.001f);
@@ -258,6 +277,9 @@ int main() {
   tap(320, 26); tap(35, 240); run(300); assert(historyRange == 2); shot("37_verlauf_7tage");
   tap(80, 240); run(300); assert(historyValue == ST_HUMIDITY);
   tap(262, 240); run(300); assert(historyValue == ST_WINDDIR); shot("38_verlauf_richtung");
+  swipe(200, 80, 200, 220); tap(350, 150); assert(currentScreen == SCREEN_WEATHER);
+  swipe(300, 150, 100, 150); assert(currentScreen == SCREEN_WEATHER && weatherShowTomorrow); swipe(100, 150, 300, 150); assert(currentScreen == SCREEN_WEATHER && !weatherShowTomorrow);
+  swipe(100, 150, 300, 150); assert(currentScreen == SCREEN_FORECAST); swipe(200, 220, 200, 80);
   haCode = 401; run(20000); assert(haStatus == HA_REFUSED && stationValue[ST_TEMP] == -4.6f); haCode = 0; tap(35, 240); run(300); assert(historyState == HISTORY_FAILED); shot("39_verlauf_fehler");
   swipe(200, 80, 200, 220); assert(currentScreen == SCREEN_FORECAST); shot("40_ha_weg"); run(650000); assert(isnan(stationValue[ST_TEMP]) && currentScreen == SCREEN_MAIN);
   haCode = 200; run(70000); assert(stationValue[ST_TEMP] == -4.6f);

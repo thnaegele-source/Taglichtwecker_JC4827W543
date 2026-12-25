@@ -335,5 +335,4 @@ void drawHaScreen() {
 void updateHomeAssistant() {
   bool visible = currentScreen == SCREEN_FORECAST || currentScreen == SCREEN_STATION || currentScreen == SCREEN_HA;
   if (haUpdate(visible) && visible) drawCurrentScreen();
-  haServerRun(currentScreen == SCREEN_HA && wifiConnected);
 }

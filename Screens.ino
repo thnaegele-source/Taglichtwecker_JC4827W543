@@ -19,18 +19,20 @@ static const MenuTile menuTiles[] = {
   {"Aufwachlicht",  ICON_WB_TWILIGHT,    0xFF9F2E, SCREEN_SUNRISE},
   {"Abendlicht",    ICON_NIGHTS_STAY,    0x6E6CF0, SCREEN_ABENDLICHT},
   {"Einschlafen",   ICON_BEDTIME,        0xC0508A, SCREEN_SUNSET},
+  {"Lichttherapie", ICON_LIGHT_MODE,     0xF0B400, SCREEN_THERAPY},
   {"Wetter",        ICON_PARTLY_CLOUDY_DAY, 0x3AA0E8, SCREEN_WEATHER},
+  {"Display",       ICON_BRIGHTNESS_6,   0x1FA2A8, SCREEN_DISPLAY},
   {"Uhrzeit",       ICON_SCHEDULE,       0x4A5568, SCREEN_TIME},
   {"Datum",         ICON_CALENDAR_MONTH, 0xE5533D, SCREEN_DATE},
-  {"Display",       ICON_BRIGHTNESS_6,   0x1FA2A8, SCREEN_DISPLAY},
   {"WLAN",          ICON_WIFI,           0x34A853, SCREEN_WIFI_LIST},
   {"Smart Home",    ICON_HOME,           0x18A0C8, SCREEN_HA},
+  {"Update",        ICON_SYSTEM_UPDATE_ALT, 0x6B7A90, SCREEN_UPDATE},
 };
 
 static const int MENU_COUNT = sizeof(menuTiles) / sizeof(menuTiles[0]);
 
 static UiRect menuTileRect(int i) {
-  return {(int16_t)(10 + (i % 5) * 92), (int16_t)(56 + (i / 5) * 106), 92, 100};
+  return {(int16_t)(12 + (i % 4) * 114), (int16_t)(50 + (i / 4) * 73), 114, 73};
 }
 
 void drawMenuScreen() {
@@ -39,9 +41,9 @@ void drawMenuScreen() {
   for (int i = 0; i < MENU_COUNT; i++) {
     UiRect r = menuTileRect(i);
     int16_t cx = r.x + r.w / 2;
-    uiFill({(int16_t)(cx - 32), (int16_t)(r.y + 4), 64, 64}, 17, menuTiles[i].color, 255);
-    uiIcon(iconLarge, cx, r.y + 36, menuTiles[i].icon);
-    uiText(fontSmall, cx, r.y + 88, menuTiles[i].title, UI_TEXT, UI_CENTER);
+    uiFill({(int16_t)(cx - 24), (int16_t)(r.y + 2), 48, 48}, 14, menuTiles[i].color, 255);
+    uiIcon(iconBody, cx, r.y + 26, menuTiles[i].icon);
+    uiText(fontSmall, cx, r.y + 65, menuTiles[i].title, UI_TEXT, UI_CENTER);
   }
   uiEnd();
 }
@@ -370,6 +372,8 @@ void drawCurrentScreen() {
     case SCREEN_FORECAST:      drawForecastScreen(); break;
     case SCREEN_STATION:       drawStationScreen(); break;
     case SCREEN_HA:            drawHaScreen(); break;
+    case SCREEN_THERAPY:       drawTherapyScreen(); break;
+    case SCREEN_UPDATE:        drawUpdateScreen(); break;
     case SCREEN_WEATHER:       drawWeatherScreen(); break;
     case SCREEN_WEATHER_PLACES: drawWeatherPlacesScreen(); break;
   }

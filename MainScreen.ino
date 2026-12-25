@@ -53,7 +53,8 @@ void drawMainScreen() {
   bool light = lightOn || sunriseRunning;
   drawMainCard(cardLeft, ICON_LIGHTBULB, "Links", leftStripOn, UI_AMBER);
   drawMainCard(cardRight, ICON_LIGHTBULB, "Rechts", rightStripOn, UI_AMBER);
-  drawMainCard(cardLight, ICON_WB_TWILIGHT, sunriseRunning ? "Geht auf" : "Licht", light, UI_AMBER);
+  snprintf(text, sizeof(text), "%d min", therapyMinutesLeft());
+  drawMainCard(cardLight, therapyRunning ? ICON_LIGHT_MODE : ICON_WB_TWILIGHT, therapyRunning ? text : sunriseRunning ? "Geht auf" : "Licht", light, UI_AMBER);
 
   snprintf(text, sizeof(text), "%02d:%02d", alarmSettings.hour, alarmSettings.minute);
   drawMainCard(cardAlarm, ICON_ALARM, alarmSettings.active ? text : "Wecker", alarmSettings.active, UI_BLUE);

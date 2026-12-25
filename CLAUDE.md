@@ -35,11 +35,16 @@
 >   Abschnitte: Früh, Mittag, Abend, Nacht (heute) und „Morgen" = ganzer Folgetag. Der Wetterbildschirm zeigt sie ausführlich
 >   für heute oder morgen (`weatherDay()`); zurück geht es dorthin, wo er geöffnet wurde (`weatherFrom`).
 > - Wetterstation aus Home Assistant (REST, kein MQTT): `HomeAssistant.cpp` (Abrufe, Sensorzuordnung, Einrichtungsseite, `HistoryParser`),
->   `HaNet.cpp` (HTTP in eigenem Task, Webserver nur solange `SCREEN_HA` offen ist), `WeatherStation.ino` (Bildschirme).
+>   `HaNet.cpp` (HTTP in eigenem Task), `WebPages.cpp` (Webserver, nur solange `SCREEN_HA` oder `SCREEN_UPDATE` offen ist), `WeatherStation.ino` (Bildschirme).
 >   Hauptbildschirm nach rechts wischen = Übersicht, dort nach oben = Verlauf (6 h, 24 h, 7 Tage). Adresse, Token und Sensoren liegen
 >   in `Preferences` Namespace `ha`. Der Token wird nie angezeigt und nie an eine andere Adresse geschickt.
 >   Test gegen ein echtes Home Assistant: `HA_URL=… HA_TOKEN=… tools/sim/run.sh`.
 > - Der Programmspeicher ist zu rund 95 % belegt (maximal 1310720 Bytes).
+> - Update über WLAN: `Firmware.h/.cpp` (Version, Dateiprüfung, Seite), `WebPages.cpp` (Hochladen), `UpdateScreen.ino`. `FIRMWARE_VERSION` bei jeder
+>   Auslieferung ändern. Die neue Version wird erst nach 20 s Laufzeit bestätigt, sonst startet der Bootloader wieder die alte.
+>   Nach einem WLAN-Update kann das Programm in `app1` liegen: Per USB auf `0x10000` Geflashtes startet dann erst, wenn zusätzlich
+>   `boot_app0.bin` (aus dem ESP32-Core) auf `0xE000` geschrieben wird.
+> - Lichttherapie: `LightTherapy.ino`, 100 % entspricht dem Strombedarf des Aufwachlichts bei 100 %.
 > - Hauptbildschirm: Tasten Links, Licht, Wecker, Schlafen, Rechts. `toggleSideLight()` schaltet das Nachtlicht einer Seite,
 >   `stopAllLight()` beendet jedes Licht (beide in `Backlight.ino`).
 > - Der Mond am Nachthimmel zeigt die echte Phase (`moonPhase()` in `Panorama.cpp`).

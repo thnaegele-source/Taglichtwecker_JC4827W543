@@ -59,4 +59,3 @@ void haSaveSensors(const std::string entities[ST_COUNT]);
 // Netzwerk (HaNet.cpp), läuft in eigenem Task
 void haHttpStart(const std::string &url, const std::string &token, const std::string &body, HistoryParser *parser);
 int haHttpPoll(std::string &body);   // -1 = läuft noch, 0 = keine Verbindung, sonst HTTP-Code
-void haServerRun(bool active);       // In loop(): Einrichtungsseite bedienen, solange active

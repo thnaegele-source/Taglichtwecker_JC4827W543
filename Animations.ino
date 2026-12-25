@@ -41,6 +41,8 @@ void updateSunrise() {
     lightOn = true;
     Serial.println("Sonnenaufgang BEENDET");
     Serial.println("Bildschirm-Sonnenaufgang beendet!");
+    if (alarmLight && therapySettings.afterAlarm) startTherapy(true);
+    alarmLight = false;
     return;
   }
   

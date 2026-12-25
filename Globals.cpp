@@ -53,6 +53,8 @@ bool fastSunrise = false;
 unsigned long sunsetStartTime = 0;
 unsigned long screenSunsetStartTime = 0;
 bool sunsetRunning = false;
+bool therapyRunning = false;
+bool alarmLight = false;
 
 int currentScreen = SCREEN_MAIN;
 unsigned long lastTouchTime = 0;
@@ -87,6 +89,7 @@ int dimDirection = 1;
 AlarmSettings alarmSettings;
 DisplaySettings displaySettings;
 SunsetSettings sunsetSettings;
+TherapySettings therapySettings = {30, 70, 0, false};
 
 const int brightOptions[7] = {5, 10, 15, 30, 60, 120, 240};
 

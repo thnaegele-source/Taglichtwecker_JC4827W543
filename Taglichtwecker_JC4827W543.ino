@@ -286,12 +286,14 @@ void loop() {
   updateWiFiBackground();
   updateWeather();
   updateHomeAssistant();
+  updateWebPages();
   checkAlarmTrigger();
   checkSunsetTrigger();
   
   // LED-Animationen
   if (sunriseRunning) updateSunrise();
   if (sunsetRunning) updateSunset();
+  updateTherapy();
   
   // Nach erfolgreicher WLAN-Verbindung von selbst zurück ins Menü
   if (currentScreen == SCREEN_WIFI_STATUS && wifiConnected && millis() - lastScreenTime > 2000) {
@@ -302,7 +304,7 @@ void loop() {
   // Auto-Rückkehr zum Hauptbildschirm
   unsigned long backDelay = AUTO_BACK_DELAY;
   if (currentScreen == SCREEN_FORECAST || currentScreen == SCREEN_STATION || currentScreen == SCREEN_WEATHER) backDelay = 60000;  // Zeit zum Ablesen
-  if (currentScreen == SCREEN_HA) backDelay = 15 * 60000UL;                                    // Einrichtung im Browser
+  if (currentScreen == SCREEN_HA || currentScreen == SCREEN_UPDATE) backDelay = 15 * 60000UL;                                    // Einrichtung im Browser
   if (currentScreen != SCREEN_MAIN && millis() - lastScreenTime > backDelay) {
     currentScreen = SCREEN_MAIN;
     drawMainScreen();

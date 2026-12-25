@@ -3,6 +3,7 @@
 #include "Ui.h"
 #include "Weather.h"
 #include "HomeAssistant.h"
+#include "Firmware.h"
 #undef NDEBUG
 #include <cassert>
 #include <array>
@@ -77,7 +78,9 @@ int httpPoll(String &body) {
 static int haWait = 0, haCode = 200, haRequests = 0;
 static bool haLive = false;
 static std::string haAnswer, haLastUrl, haLastBody;
-void haServerRun(bool) {}
+static WebPage simPage = WEB_NONE;
+void webServerRun(WebPage page) { simPage = page; }
+void updateFirmware() {}
 void haHttpStart(const std::string &url, const std::string &token, const std::string &body, HistoryParser *parser) {
   haWait = 5; haRequests++; haLastUrl = url; haLastBody = body; haAnswer.clear();
   if (haLive) {
@@ -126,6 +129,11 @@ static void press(int x, int y, int ms) {
   simPoint = {(uint16_t)x, (uint16_t)y}; simTouching = true; run(ms); simTouching = false; run(30);
 }
 static void tap(int x, int y) { press(x, y, 60); }
+static void menu(int screen) {  // Kachel im Menü antippen
+  assert(currentScreen == SCREEN_MENU_LIST);
+  for (int i = 0; i < MENU_COUNT; i++) if (menuTiles[i].screen == screen) { UiRect r = menuTileRect(i); tap(r.x + r.w / 2, r.y + 30); return; }
+  assert(false);
+}
 static void swipe(int x1, int y1, int x2, int y2) {
   simTouching = true; simPoint = {(uint16_t)x1, (uint16_t)y1}; run(30);
   simPoint = {(uint16_t)x2, (uint16_t)y2}; run(30); simTouching = false; run(30);
@@ -139,7 +147,7 @@ int main() {
   int frames = simFrames; run(20000); assert(simFrames - frames <= 1);  // Kein Neuzeichnen ohne Änderung
 
   tap(455, 24); assert(currentScreen == SCREEN_MENU_LIST); shot("05_menue");
-  tap(56, 100); assert(currentScreen == SCREEN_ALARM);
+  menu(SCREEN_ALARM); assert(currentScreen == SCREEN_ALARM);
   int hour = alarmSettings.hour;
   tap(200, 136); assert(alarmSettings.hour == hour + 1);
   tap(46, 136); assert(alarmSettings.hour == hour);
@@ -152,15 +160,15 @@ int main() {
   alarmSettings.minute = 30; alarmSettings.hour = 6; drawAlarmScreen(); shot("06_wecker");
 
   tap(28, 26); assert(currentScreen == SCREEN_MENU_LIST);
-  tap(148, 100); assert(currentScreen == SCREEN_SUNRISE); tap(434, 136); assert(alarmSettings.maxBrightness == 85); shot("07_aufwachlicht");
+  menu(SCREEN_SUNRISE); assert(currentScreen == SCREEN_SUNRISE); tap(434, 136); assert(alarmSettings.maxBrightness == 85); shot("07_aufwachlicht");
   swipe(100, 220, 300, 220); assert(currentScreen == SCREEN_MENU_LIST);
-  tap(240, 100); assert(currentScreen == SCREEN_ABENDLICHT); tap(438, 26); assert(sunsetSettings.active); shot("08_abendlicht"); goBack();
-  tap(332, 100); assert(currentScreen == SCREEN_SUNSET); shot("09_einschlafen"); goBack();
-  tap(56, 206); assert(currentScreen == SCREEN_TIME);
+  menu(SCREEN_ABENDLICHT); assert(currentScreen == SCREEN_ABENDLICHT); tap(438, 26); assert(sunsetSettings.active); shot("08_abendlicht"); goBack();
+  menu(SCREEN_SUNSET); assert(currentScreen == SCREEN_SUNSET); shot("09_einschlafen"); goBack();
+  menu(SCREEN_TIME); assert(currentScreen == SCREEN_TIME);
   setCurrentTime(2026, 1, 31, 23, 10, 0); tap(200, 136); assert(getCurrentTime().hour() == 0 && getCurrentTime().day() == 31); shot("10_uhrzeit"); goBack();
-  tap(148, 206); assert(currentScreen == SCREEN_DATE);
+  menu(SCREEN_DATE); assert(currentScreen == SCREEN_DATE);
   tap(276, 150); assert(getCurrentTime().month() == 2 && getCurrentTime().day() == 28); shot("11_datum"); goBack();
-  tap(240, 206); assert(currentScreen == SCREEN_DISPLAY);
+  menu(SCREEN_DISPLAY); assert(currentScreen == SCREEN_DISPLAY);
   setCurrentTime(2026, 2, 28, 12, 0, 0); drawDisplayScreen(); shot("12_display_bild");
   tap(280, 237); assert(displaySettings.saturation == 140);
   press(280, 237, 3000); assert(displaySettings.saturation == 200); shot("12_display_farbe_max");
@@ -172,7 +180,7 @@ int main() {
   tap(295, 26);
   tap(290, 86); assert(displaySettings.darkHour == 23); tap(440, 228); assert(displaySettings.brightDurationIndex == 3); shot("12_display"); goBack();
 
-  tap(332, 206); assert(currentScreen == SCREEN_WIFI_LIST); shot("13_wlan");
+  menu(SCREEN_WIFI_LIST); assert(currentScreen == SCREEN_WIFI_LIST); shot("13_wlan");
   swipe(240, 220, 240, 100); assert(wifiScrollOffset == 3); shot("14_wlan_unten"); swipe(240, 100, 240, 220); assert(wifiScrollOffset == 0);
   tap(200, 78); assert(currentScreen == SCREEN_WIFI_KEYBOARD); shot("15_tastatur");
   tap(28, 78 + 108); assert(keyboardShiftActive); tap(28, 78);  // Shift, q
@@ -193,7 +201,7 @@ int main() {
   tap(240, 230); assert(currentScreen == SCREEN_ALARM);
 
   // Wetter: Ort suchen, anzeigen, Fehlerfälle
-  goBack(); tap(424, 100); assert(currentScreen == SCREEN_WEATHER); shot("24_wetter_ohne_ort");
+  goBack(); menu(SCREEN_WEATHER); assert(currentScreen == SCREEN_WEATHER); shot("24_wetter_ohne_ort");
   setCurrentTime(2026, 12, 22, 13, 5, 0); int before = httpRequests; run(2000); assert(httpRequests == before);  // Ohne Ort kein Abruf
   tap(240, 150); assert(currentScreen == SCREEN_WEATHER_SEARCH);
   tap(400, 240); assert(currentScreen == SCREEN_WEATHER_SEARCH);  // Zu kurz
@@ -229,7 +237,7 @@ int main() {
   tap(420, 160); assert(currentScreen == SCREEN_WEATHER && weatherShowTomorrow); shot("43_wetter_morgen");
   tap(190, 26); assert(!weatherShowTomorrow); tap(290, 26); assert(weatherShowTomorrow);
   tap(450, 26); assert(currentScreen == SCREEN_WEATHER_SEARCH); goBack(); goBack(); assert(currentScreen == SCREEN_MAIN);
-  openScreen(SCREEN_MENU_LIST); tap(424, 100); assert(currentScreen == SCREEN_WEATHER && !weatherShowTomorrow); goBack(); assert(currentScreen == SCREEN_MENU_LIST); goBack();
+  openScreen(SCREEN_MENU_LIST); menu(SCREEN_WEATHER); assert(currentScreen == SCREEN_WEATHER && !weatherShowTomorrow); goBack(); assert(currentScreen == SCREEN_MENU_LIST); goBack();
   WeatherSun sun; assert(weatherDay(getCurrentTime(), false, w, sun) && sun.sunrise == 481 && sun.sunset == 983 && sun.uv >= 8 && sun.uv <= 9);
   assert(w[1].amount == 24 && w[1].gust == 52 && w[1].feels == -2 && w[0].amount == 0 && w[1].humidity == 75);
   assert(weatherDay(getCurrentTime(), true, w, sun) && sun.uv == 11 && w[0].kind == WEATHER_CLOUDY && !w[0].past && w[3].kind == WEATHER_CLEAR);
@@ -284,6 +292,41 @@ int main() {
   swipe(200, 80, 200, 220); assert(currentScreen == SCREEN_FORECAST); shot("40_ha_weg"); run(650000); assert(isnan(stationValue[ST_TEMP]) && currentScreen == SCREEN_MAIN);
   haCode = 200; run(70000); assert(stationValue[ST_TEMP] == -4.6f);
   swipe(300, 100, 100, 100); assert(currentScreen == SCREEN_MENU_LIST); shot("41_menue");
+
+  // Lichttherapie
+  menu(SCREEN_THERAPY); assert(currentScreen == SCREEN_THERAPY); shot("50_therapie");
+  therapySettings = {30, 100, 0, false}; tap(200, 130); assert(therapySettings.duration == 35); tap(46, 130); tap(46, 130); assert(therapySettings.duration == 25);
+  tap(240, 197); assert(therapySettings.color == 2); tap(100, 197); assert(therapySettings.color == 0);
+  tap(200, 244); assert(therapySettings.afterAlarm);
+  tap(380, 244); assert(therapyRunning && lightOn && strip.shownLevel <= 2); run(30000); assert(strip.shownLevel >= 33 && strip.shownLevel <= 36);
+  shot("51_therapie_laeuft"); assert(currentScreen == SCREEN_MAIN || currentScreen == SCREEN_THERAPY); run(35000); assert(strip.shownLevel == 69 && strip.shown == 0xFFFFFF);
+  assert(currentScreen == SCREEN_MAIN); shot("52_haupt_therapie"); assert(therapyMinutesLeft() == 24);
+  therapySettings.color = 3; run(50); assert(strip.shown == 0xFF0000 && strip.shownLevel == 209); therapySettings.color = 0;
+  run(24 * 60000 - 20000); assert(therapyRunning && strip.shownLevel < 69); run(30000); assert(!therapyRunning && !lightOn && strip.shown == 0);
+  startTherapy(false); run(100); tap(147, 230); assert(!therapyRunning && !lightOn);           // Licht-Taste beendet
+  startTherapy(false); run(100); tap(55, 230); assert(!therapyRunning && leftStripOn); stopAllLight();
+  tap(147, 230); assert(sunriseRunning); run(alarmSettings.sunriseDuration * 60000 + 1000); assert(!sunriseRunning && lightOn && !therapyRunning); stopAllLight();  // Von Hand: keine Therapie
+  bool savedDays[7]; memcpy(savedDays, alarmSettings.days, 7); for (bool &d : alarmSettings.days) d = true;
+  alarmSettings.active = true; alarmSettings.vorher = 0; setCurrentTime(2026, 12, 22, alarmSettings.hour, alarmSettings.minute, 0); startTherapy(false); run(500);
+  assert(sunriseRunning && !therapyRunning && alarmLight); run(alarmSettings.sunriseDuration * 60000 + 1000);
+  assert(therapyRunning && !sunriseRunning && abs(strip.shownLevel - alarmSettings.maxBrightness) <= 1); run(61000); assert(strip.shown == 0xFFFFFF && strip.shownLevel == 69);
+  setCurrentTime(2026, 12, 22, sunsetSettings.hour, sunsetSettings.minute, 0); for (bool &d : sunsetSettings.days) d = true; sunsetSettings.active = true; run(500); assert(sunsetRunning && !therapyRunning); sunsetSettings.active = false;
+  stopAllLight(); alarmSettings.active = false; memcpy(alarmSettings.days, savedDays, 7); therapySettings.afterAlarm = false;
+
+  // Update
+  openScreen(SCREEN_MENU_LIST); menu(SCREEN_UPDATE); run(50); assert(simPage == WEB_UPDATE); shot("53_update");
+  updateState = UPDATE_RUNNING; updatePercent = 45; drawCurrentScreen(); shot("54_update_laeuft");
+  updateState = UPDATE_FAILED; updateError = "Firmware gehört nicht zum Taglichtwecker"; drawCurrentScreen(); shot("55_update_fehler");
+  goBack(); run(50); assert(simPage == WEB_NONE && updateState == UPDATE_IDLE);
+  openScreen(SCREEN_HA); run(50); assert(simPage == WEB_HA); goBack();
+  { FILE *f = fopen("build/update_seite.html", "w"); fputs(updatePage().c_str(), f); fclose(f); }
+  auto checkFile = [](const char *path) {  // 1 = passt, 0 = fremd, -1 = keine Firmware
+    FirmwareCheck c; c.begin(); FILE *f = fopen(path, "rb"); assert(f); uint8_t b[1436]; size_t n; bool ok = true;
+    while (ok && (n = fread(b, 1, sizeof(b), f))) ok = c.feed(b, n);
+    fclose(f); return !ok ? -1 : c.complete();
+  };
+  assert(checkFile("build/panorama.rgb") == -1);
+  for (const char *k : {"FW_NEU", "FW_ALT", "FW_GESAMT"}) if (getenv(k)) printf("LIVE Dateiprüfung %s: %d\n", k, checkFile(getenv(k)));
 
   if (getenv("HA_URL")) {
     haLive = true;

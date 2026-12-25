@@ -1,6 +1,5 @@
 #include "HomeAssistant.h"
 #include <HTTPClient.h>
-#include <WebServer.h>
 #include <WiFiClientSecure.h>
 
 // ======================================
@@ -79,54 +78,4 @@ int haHttpPoll(std::string &body) {
     responseBody.clear();
   }
   return result;
-}
-
-// ======================================
-// EINRICHTUNGSSEITE
-// ======================================
-static WebServer *server = nullptr;
-
-static void redirectHome() {
-  server->sendHeader("Location", "/");
-  server->send(303);
-}
-
-void haServerRun(bool active) {
-  if (!active) {
-    if (server) {
-      server->stop();
-      delete server;
-      server = nullptr;
-      Serial.println("Einrichtungsseite geschlossen");
-    }
-    return;
-  }
-  if (!server) {
-    server = new WebServer(80);
-    server->on("/", HTTP_GET, []() { server->send(200, "text/html; charset=utf-8", haSetupPage().c_str()); });
-    server->on("/zugang", HTTP_POST, []() {
-      haSaveAccess(server->arg("url").c_str(), server->arg("token").c_str());
-      // Kurz auf die Antwort warten, damit die nächste Seite die Sensoren schon zeigt
-      unsigned long start = millis();
-      while (haListPending() && millis() - start < 17000) {
-        haUpdate(true);
-        delay(20);
-      }
-      redirectHome();
-    });
-    server->on("/sensoren", HTTP_POST, []() {
-      std::string entities[ST_COUNT];
-      for (int i = 0; i < ST_COUNT; i++) {
-        String own = server->arg(String("m") + i);  // Von Hand eingetragen geht vor
-        own.trim();
-        entities[i] = own.length() ? own.c_str() : server->arg(String("e") + i).c_str();
-      }
-      haSaveSensors(entities);
-      redirectHome();
-    });
-    server->onNotFound(redirectHome);
-    server->begin();
-    Serial.printf("Einrichtungsseite: http://%s\n", WiFi.localIP().toString().c_str());
-  }
-  server->handleClient();
 }

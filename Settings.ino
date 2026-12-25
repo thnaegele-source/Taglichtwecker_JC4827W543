@@ -34,6 +34,11 @@ static const SettingEntry settingsTable[] = {
   {"suActive", nullptr, &sunsetSettings.active,      nullptr, 0, 1},
   {"suDays",   nullptr, nullptr, sunsetSettings.days, 0, 127},
 
+  {"ltDur",    &therapySettings.duration,            nullptr, nullptr, 5, 120},
+  {"ltBright", &therapySettings.brightness,          nullptr, nullptr, 10, 100},
+  {"ltColor",  &therapySettings.color,               nullptr, nullptr, 0, 3},
+  {"ltAfter",  nullptr, &therapySettings.afterAlarm, nullptr, 0, 1},
+
   {"dpDarkH",  &displaySettings.darkHour,            nullptr, nullptr, 0, 23},
   {"dpDarkM",  &displaySettings.darkMinute,          nullptr, nullptr, 0, 59},
   {"dpOnH",    &displaySettings.alwaysOnHour,        nullptr, nullptr, 0, 23},

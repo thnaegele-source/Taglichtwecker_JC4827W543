@@ -161,6 +161,8 @@ void handleSensor(
         strip.show();
         Serial.printf("%s: Sonnenaufgang STOPP - ALLE LEDs AUS\n", side);
       } else {
+        therapyRunning = false;
+        alarmLight = false;
         leftStripOn = false;
         rightStripOn = false;
         stripOn = false;
@@ -197,7 +199,11 @@ void handleSensor(
       Serial.printf("%s: EINZELKLICK! stripOn war %d, setze auf %d\n", side, stripOn, !stripOn);
       clickCount = 0;
       
-      if (!sunriseRunning) {
+      if (therapyRunning) {
+        stopAllLight();
+        Serial.printf("%s: Lichttherapie STOPP\n", side);
+        drawCurrentScreen();
+      } else if (!sunriseRunning) {
         stripOn = !stripOn;
         
         if (stripOn) {
@@ -259,6 +265,8 @@ void stopAllLight() {
   lightOn = false;
   sunriseRunning = false;
   sunsetRunning = false;
+  therapyRunning = false;
+  alarmLight = false;
   screenSunriseStartTime = 0;
   leftStripOn = false;
   rightStripOn = false;
@@ -373,6 +381,8 @@ void checkAlarmTrigger() {
     
     leftStripOn = false;
     rightStripOn = false;
+    therapyRunning = false;
+    alarmLight = true;
     
     lightOn = true;
     fastSunrise = false;
@@ -410,6 +420,8 @@ void checkSunsetTrigger() {
     leftStripOn = false;
     rightStripOn = false;
     sunriseRunning = false;
+    therapyRunning = false;
+    alarmLight = false;
     
     sunsetRunning = true;
     sunsetStartTime = millis();

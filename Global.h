@@ -78,6 +78,8 @@
 #define SCREEN_FORECAST 16   // Übersicht mit Wetterstation
 #define SCREEN_STATION 17    // Verlauf der Wetterstation
 #define SCREEN_HA 18
+#define SCREEN_THERAPY 19
+#define SCREEN_UPDATE 20
 
 // ======================================
 // OBJEKTE
@@ -112,6 +114,8 @@ extern bool fastSunrise;
 extern unsigned long sunsetStartTime;
 extern unsigned long screenSunsetStartTime;
 extern bool sunsetRunning;
+extern bool therapyRunning;
+extern bool alarmLight;  // Der laufende Sonnenaufgang kommt vom Wecker
 
 extern int currentScreen;
 extern unsigned long lastTouchTime;
@@ -159,6 +163,13 @@ struct SunsetSettings {
   bool active;
 };
 
+struct TherapySettings {
+  int duration;     // Minuten
+  int brightness;   // %
+  int color;        // Index in therapyColors
+  bool afterAlarm;  // Nach dem Sonnenaufgang des Weckers von selbst starten
+};
+
 struct DisplaySettings {
   int darkHour;
   int darkMinute;
@@ -174,6 +185,7 @@ struct DisplaySettings {
 extern AlarmSettings alarmSettings;
 extern DisplaySettings displaySettings;
 extern SunsetSettings sunsetSettings;
+extern TherapySettings therapySettings;
 
 extern const int brightOptions[7];
 extern uint32_t sunriseColors[10];
@@ -251,6 +263,15 @@ void handleForecastButtons(int x, int y);
 void handleStationButtons(int x, int y);
 void openStation();
 void updateHomeAssistant();
+void drawUpdateScreen();
+void updateWebPages();
+
+// Lichttherapie
+void startTherapy(bool fromSunrise);
+void updateTherapy();
+int therapyMinutesLeft();
+void drawTherapyScreen();
+void handleTherapyButtons(int x, int y, bool repeat);
 
 void updateWiFiBackground();
 uint32_t germanTimeFromUtc(uint32_t utc);

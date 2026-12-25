@@ -17,7 +17,8 @@ ICONS = ("alarm wb_twilight bedtime nights_stay schedule calendar_month brightne
          "backspace shift arrow_back_ios_new add remove refresh lightbulb check visibility visibility_off "
          "wifi_1_bar wifi_2_bar space_bar error sunny partly_cloudy_day partly_cloudy_night cloud foggy rainy "
          "cloudy_snowing thunderstorm location_on water_drop "
-         "home thermometer humidity_percentage compress air wind_power").split()
+         "home thermometer humidity_percentage compress air wind_power "
+         "light_mode system_update_alt").split()
 
 
 def carray(data):

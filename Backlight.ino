@@ -306,7 +306,7 @@ void saveNightlightSettings() {
   Serial.printf("Helligkeit gespeichert: %d\n", savedBrightness);
 }
 
-static bool backlightWasOn = true;
+static int backlightDuty = 255;  // Aktueller Wert, 0-255
 
 // Hintergrundbeleuchtung per PWM (LEDC, die LED-Streifen nutzen RMT)
 #define BL_CHANNEL 0
@@ -317,35 +317,35 @@ void initBacklight() {
   setBacklight(true);
 }
 
-void setBacklight(bool on) {
-  ledcWrite(BL_CHANNEL, on ? 255 * displaySettings.brightness / 100 : 0);
+static void writeBacklight(int duty) {
+  backlightDuty = duty;
+  ledcWrite(BL_CHANNEL, duty);
 }
 
+void setBacklight(bool on) {
+  writeBacklight(on ? 255 * displaySettings.brightness / 100 : 0);
+}
+
+// Nach einer Berührung volle Helligkeit. Danach am Tag gedimmt, nachts aus.
 void handleBacklight() {
   DateTime now = getCurrentTime();
-  
   int curMin = now.hour() * 60 + now.minute();
   int darkMin = displaySettings.darkHour * 60 + displaySettings.darkMinute;
   int alwaysMin = displaySettings.alwaysOnHour * 60 + displaySettings.alwaysOnMinute;
-  int brightSec = brightOptions[displaySettings.brightDurationIndex];
-  
-  bool shouldOn;
-  
-  if (alwaysMin < darkMin) {
-    shouldOn = (curMin >= alwaysMin && curMin < darkMin);
-  } else {
-    shouldOn = (curMin >= alwaysMin || curMin < darkMin);
-  }
-  
-  if (millis() - lastTouchTime < brightSec * 1000L) {
-    shouldOn = true;
-  }
-  
-  if (shouldOn != backlightWasOn) {
-    backlightWasOn = shouldOn;
-    setBacklight(shouldOn);
-    
-    if (shouldOn) drawCurrentScreen();
+  bool day = alwaysMin < darkMin ? (curMin >= alwaysMin && curMin < darkMin) : (curMin >= alwaysMin || curMin < darkMin);
+
+  bool touched = millis() - lastTouchTime < brightOptions[displaySettings.brightDurationIndex] * 1000UL;
+  // Hier wird eine Adresse abgelesen oder ein Update verfolgt
+  bool reading = currentScreen == SCREEN_HA || currentScreen == SCREEN_UPDATE;
+  int percent = touched || reading ? displaySettings.brightness : day ? min(displaySettings.dimBrightness, displaySettings.brightness) : 0;
+  int target = 255 * percent / 100;
+
+  if (target > backlightDuty) {  // Sofort hell
+    bool wasOff = backlightDuty == 0;
+    writeBacklight(target);
+    if (wasOff) drawCurrentScreen();
+  } else if (target < backlightDuty) {  // Weich abdunkeln
+    writeBacklight(max(target, backlightDuty - 3));
   }
 }
 

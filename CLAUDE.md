@@ -28,6 +28,7 @@
 >   `Input.ino` erkennt nur noch Tippen, Halten und Wischen. LED-Verläufe in `Animations.ino`.
 > - Display-Einstellungen, Reiter „Bild": Helligkeit (PWM auf `TFT_BL`, `setBacklight()`), Farbe (Sättigung für Foto und
 >   Bedienelemente) und Kontrast (nur Foto). `TFT_BL` nicht mehr per `digitalWrite` schalten.
+>   Reiter „Zeiten": Nach der Leuchtdauer dimmt `handleBacklight()` am Tag auf `dimBrightness`, nachts geht der Bildschirm aus.
 > - Neues Hintergrundfoto: `tools/build_assets.py --photo … --crop … --zoom …`; die Horizontlinie wird nur bei blauem Himmel erkannt.
 > - Wetter: `Weather.cpp` (Open-Meteo, Ort in `Preferences` Namespace `weather`, stündlich, Tagesabschnitte),
 >   `WeatherHttp.cpp` (HTTPS in eigenem Task), `WeatherScreen.ino` (Leiste und Bildschirme). Die Tastatur in `WiFi.ino` dient auch der Ortssuche.

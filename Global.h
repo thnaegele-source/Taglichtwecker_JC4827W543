@@ -175,6 +175,7 @@ struct DisplaySettings {
   int alwaysOnHour;
   int alwaysOnMinute;
   int brightness;   // Hintergrundbeleuchtung in %
+  int dimBrightness; // Am Tag nach der Leuchtdauer, 0 = aus
   int saturation;   // Farbsättigung in % (0 = schwarzweiß, 100 = unverändert)
   int contrast;     // Kontrast des Hintergrundfotos in %
   bool weatherOnMain;

@@ -284,7 +284,7 @@ static void handleImagePage(int x, int y) {
 
 static UiRect displayRow(int i) { return {12, (int16_t)(54 + i * 71), 456, 65}; }
 
-// Fünf kleine Stepper: Zeile 0/1 Stunde und Minute, Zeile 2 nur rechts
+// Sechs kleine Stepper: Zeile 0/1 Stunde und Minute, Zeile 2 Leuchtdauer und gedimmte Helligkeit
 static UiRect displayCell(int row, int col) {
   return {(int16_t)(166 + col * 150), (int16_t)(displayRow(row).y + 4), 148, 57};
 }
@@ -309,8 +309,8 @@ void drawDisplayScreen() {
     drawImagePage();
     return;
   }
-  static const char *titles[] = {"Dunkel ab", "Hell ab", "Leuchtdauer"};
-  static const char *infos[] = {"Stunde : Minute", "Stunde : Minute", "nach Berührung"};
+  static const char *titles[] = {"Nachts ab", "Tag ab", "Hell für"};
+  static const char *infos[] = {"Bildschirm aus", "Bildschirm an", "dann am Tag auf"};
   uiBegin(true);
   uiTabs("Bild", "Zeiten", 1);
   for (int i = 0; i < 3; i++) {
@@ -325,6 +325,8 @@ void drawDisplayScreen() {
   drawSmallStepper(displayCell(1, 1), twoDigits(displaySettings.alwaysOnMinute).c_str());
   int seconds = brightOptions[displaySettings.brightDurationIndex];
   String text = seconds < 60 ? String(seconds) + " s" : String(seconds / 60) + " min";
+  drawSmallStepper(displayCell(2, 0), text.c_str());
+  text = String(displaySettings.dimBrightness) + "%";
   drawSmallStepper(displayCell(2, 1), text.c_str());
   uiEnd();
 }
@@ -342,8 +344,9 @@ void handleDisplayButtons(int x, int y) {
   }
   int dh = smallStepperHit(displayCell(0, 0), x, y), dm = smallStepperHit(displayCell(0, 1), x, y);
   int hh = smallStepperHit(displayCell(1, 0), x, y), hm = smallStepperHit(displayCell(1, 1), x, y);
-  int s = smallStepperHit(displayCell(2, 1), x, y);
-  if (!dh && !dm && !hh && !hm && !s) return;
+  int s = smallStepperHit(displayCell(2, 0), x, y), dim = smallStepperHit(displayCell(2, 1), x, y);
+  if (!dh && !dm && !hh && !hm && !s && !dim) return;
+  displaySettings.dimBrightness = constrain(displaySettings.dimBrightness + dim * 5, 0, 100);
   displaySettings.darkHour = wrap(displaySettings.darkHour, dh, 24);
   displaySettings.darkMinute = wrap(displaySettings.darkMinute, dm, 60);
   displaySettings.alwaysOnHour = wrap(displaySettings.alwaysOnHour, hh, 24);

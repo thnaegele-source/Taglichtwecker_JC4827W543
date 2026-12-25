@@ -5,7 +5,7 @@
 // ======================================
 // UPDATE ÜBER WLAN
 // ======================================
-#define FIRMWARE_VERSION "2026.12.25b"   // Bei jeder ausgelieferten Version ändern
+#define FIRMWARE_VERSION "2026.12.25c"   // Bei jeder ausgelieferten Version ändern
 
 enum UpdateState { UPDATE_IDLE, UPDATE_RUNNING, UPDATE_DONE, UPDATE_FAILED };
 extern UpdateState updateState;

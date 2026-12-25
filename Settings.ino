@@ -44,6 +44,7 @@ static const SettingEntry settingsTable[] = {
   {"dpOnM",    &displaySettings.alwaysOnMinute,      nullptr, nullptr, 0, 59},
   {"dpBright", &displaySettings.brightDurationIndex, nullptr, nullptr, 0, 6},
   {"dpLight",  &displaySettings.brightness,          nullptr, nullptr, 10, 100},
+  {"dpDim",    &displaySettings.dimBrightness,       nullptr, nullptr, 0, 100},
   {"dpColor",  &displaySettings.saturation,          nullptr, nullptr, 0, 200},
   {"dpWeath",  nullptr, &displaySettings.weatherOnMain, nullptr, 0, 1},
   {"dpContr",  &displaySettings.contrast,            nullptr, nullptr, 50, 150},

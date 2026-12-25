@@ -35,6 +35,7 @@ void setup() {
   // DISPLAY INITIALISIERUNG
   // ======================================
   displaySettings.brightness = 100;
+  displaySettings.dimBrightness = 10;
   displaySettings.saturation = 130;
   displaySettings.contrast = 110;
   displaySettings.weatherOnMain = true;

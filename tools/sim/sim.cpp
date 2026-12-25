@@ -178,7 +178,7 @@ int main() {
   press(124, 237, 3000); assert(displaySettings.brightness == 100 && simBacklight == 255);
   tap(434, 237); assert(displaySettings.contrast == 120); tap(355, 237); assert(displaySettings.contrast == 110);
   tap(295, 26);
-  tap(290, 86); assert(displaySettings.darkHour == 23); tap(440, 228); assert(displaySettings.brightDurationIndex == 3); shot("12_display"); goBack();
+  tap(290, 86); assert(displaySettings.darkHour == 23); tap(290, 228); assert(displaySettings.brightDurationIndex == 3); tap(440, 228); assert(displaySettings.dimBrightness == 15); shot("12_display"); goBack();
 
   menu(SCREEN_WIFI_LIST); assert(currentScreen == SCREEN_WIFI_LIST); shot("13_wlan");
   swipe(240, 220, 240, 100); assert(wifiScrollOffset == 3); shot("14_wlan_unten"); swipe(240, 100, 240, 220); assert(wifiScrollOffset == 0);
@@ -319,6 +319,16 @@ int main() {
   alarmSettings.active = true; alarmSettings.vorher = 0; setCurrentTime(2026, 12, 22, alarmSettings.hour, alarmSettings.minute, 0); startTherapy(); run(500);
   assert(sunriseRunning && !therapyRunning); run(alarmSettings.sunriseDuration * 60000 + 1000); assert(lightOn && !therapyRunning);
   stopAllLight(); alarmSettings.active = false; memcpy(alarmSettings.days, savedDays, 7);
+
+  // Bildschirm abdunkeln
+  displaySettings.brightDurationIndex = 2; displaySettings.dimBrightness = 10; displaySettings.brightness = 100;
+  displaySettings.darkHour = 22; displaySettings.alwaysOnHour = 7; setCurrentTime(2026, 12, 22, 13, 0, 0);
+  currentScreen = SCREEN_MAIN; tap(240, 60); assert(simBacklight == 255); run(14000); assert(simBacklight == 255); run(1500); assert(simBacklight < 255 && simBacklight > 25);
+  run(2000); assert(simBacklight == 25); tap(240, 60); assert(simBacklight == 255);
+  displaySettings.dimBrightness = 0; run(20000); assert(simBacklight == 0); displaySettings.dimBrightness = 100; run(100); assert(simBacklight == 255); displaySettings.dimBrightness = 10;
+  setCurrentTime(2026, 12, 22, 23, 0, 0); run(20000); assert(simBacklight == 0); tap(240, 60); assert(simBacklight == 255); run(20000); assert(simBacklight == 0);
+  setCurrentTime(2026, 12, 23, 6, 59, 58); run(3000); assert(simBacklight == 25);
+  openScreen(SCREEN_HA); run(60000); assert(simBacklight == 255); goBack(); run(3000); assert(simBacklight == 25);
 
   // Update
   openScreen(SCREEN_MENU_LIST); menu(SCREEN_UPDATE); run(50); assert(simPage == WEB_UPDATE); shot("53_update");
